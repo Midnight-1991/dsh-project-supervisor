@@ -8,7 +8,7 @@
 **把 DSH 变成项目主管**：常驻作业规则 + 并行对话框调度 + Web「主管」面板。
 **A project supervisor for DeepSeek Harness**: standing rules, parallel teammate dialogs, and a supervisor panel.
 
-![主管面板 v1.0.0 四分区布局（默认折叠态）](screenshots/panel.jpg)
+![主管面板 v1.0.1 四分区布局（默认折叠态）](screenshots/panel.jpg)
 
 > 截图为脱敏版：工作区名/路径已替换为占位符。 / Screenshots are redacted.
 
@@ -28,7 +28,7 @@
 
 ### 1) 安装 DSH Web 面板（本仓库即插件包）
 
-可在 DSH 插件市场（插件 → 发现）搜索 *项目主管*，或直接从 GitHub 安装（v1.0.0 正式版）：
+可在 DSH 插件市场（插件 → 发现）搜索 *项目主管*，或直接从 GitHub 安装（v1.0.1 正式版）：
 
 ```bash
 dsh plugin --profile web add github:Midnight-1991/dsh-project-supervisor
@@ -78,9 +78,9 @@ node install-supervisor.mjs C:\path\to\your-workspace --with-research --with-set
 
 ## 面板里有什么 / Panel
 
-![面板下半部分（v1.0.0 版式）](screenshots/panel-bottom.jpg)
+![面板下半部分（v1.0.1 版式）](screenshots/panel-bottom.jpg)
 
-> 面板截图（v1.0.0 版式）：`panel.jpg` 默认折叠态总览 / `panel-middle.jpg` 面板中部 / `panel-bottom.jpg` 下半部分 / `panel-mode-strict.jpg` 严格派发 / `panel-interview-off.jpg` 需求追问关闭；均为脱敏版。
+> 面板截图（v1.0.1 版式）：`panel.jpg` 默认折叠态总览 / `panel-middle.jpg` 面板中部 / `panel-bottom.jpg` 下半部分 / `panel-mode-strict.jpg` 严格派发 / `panel-interview-off.jpg` 需求追问关闭；均为脱敏版。
 
 | 区域 | 说明 |
 |---|---|
@@ -128,7 +128,7 @@ node install-supervisor.mjs C:\path\to\your-workspace --with-research --with-set
 ```bash
 # 插件本体
 node scripts/smoke.mjs          # client bundle 离线注册断言
-node scripts/host-smoke.mjs     # host endpoint 50 项断言（假 ctx/req/res；Node 20 无 zlib zstd 时跳过 4 项 team-board fixture 检查）
+node scripts/host-smoke.mjs     # host endpoint 50 项断言（假 ctx/req/res；Node 20 无 zlib zstd 时跳过 1 组 team-board fixture 检查（host-smoke 46 checks / 1 skipped））
 node scripts/compat-check.mjs   # Windows/路径/HTTP 崩溃安全 34 项（干净克隆下应 0 FAIL）
 
 # 分享包安装器（在仓库根目录）
@@ -140,7 +140,7 @@ node kit/install-supervisor.mjs /tmp/test-workspace --with-research --with-setup
 
 ## 状态 / Status
 
-**正式版 v1.0.0（stable，2026-11-03）**。当前：插件 **1.0.0** / **规则套件 2.0.0**。已完成：常驻规则包与并行对话框调度；面板 UI 四分区重排 + 分区级折叠（默认折叠态整页 1196px，较旧版 -60%）；可选自动工作（含只读队列消息 `userPending` 与「更经济的自动化」谷价模式）；模型协作（默认关）；团队复用（名册/账本 + 唤醒优先）；环境体检 / 一键验收 / 交接单模板；跨平台崩溃安全；工作流硬化 14 条 + 技能模板分发；套件安装/分享与安装器审查修复（dry-run 零写入 / force 升级 / 无 python3）；安全脱敏修复。未完成：Windows 真机 e2e、更多真实项目演练、DSH 版本升级后的兼容回归。
+**正式版 v1.0.1（stable，2026-11-10）**。当前：插件 **1.0.1** / **规则套件 2.0.1**。已完成：常驻规则包与并行对话框调度；面板 UI 四分区重排 + 分区级折叠（默认折叠态整页 1194px，较旧版 -60%）；可选自动工作（含只读队列消息 `userPending` 与「更经济的自动化」谷价模式）；模型协作（默认关；开启时只派子智能体、不组建智能体团队，面板有对应提示）；团队复用（名册/账本 + 唤醒优先）；环境体检 / 一键验收 / 交接单模板；跨平台崩溃安全；工作流硬化 14 条 + 技能模板分发；套件安装/分享与安装器审查修复（dry-run 零写入 / force 升级 / 无 python3）；安全脱敏修复。未完成：Windows 真机 e2e、更多真实项目演练、DSH 版本升级后的兼容回归。
 
 ## 许可证与第三方 / License
 

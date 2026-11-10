@@ -57,6 +57,8 @@
 
 读 `.dsh/supervisor.config.json` 的 `modelCollaboration`：关闭（默认）不改做法；开启则 `auto` 按 `autoRoutes`（空=推荐默认）、`manual` 按 `assignments`；模型来自本机枚举；仅 subagent 生效（teammate 不能选模型），命令写模型、ledger 记行，不支持回落。
 
+**开启时只用子智能体派发、不组建智能体团队**：teammate 创建时固定继承 Lead 当前模型、不能按任务选模型，建队会让模型协作失效；需要并行就开多个 subagent（或串行）；用户明确要求建队时先说明该限制，再按其指示执行。
+
 ## 并行纪律
 
 - 独立工作流自主并行；有依赖按 DAG；同一文件同时只允许一个对话框写，冲突改串行。

@@ -196,6 +196,32 @@ assert.ok(dictionary.zh.ecoAutoWorkTitle.includes('更经济'), 'zh economical a
 assert.ok(dictionary.zh.ecoAutoWorkHint.includes('09:00–12:00'), 'zh economical hint must spell out the peak window');
 assert.ok(dictionary.zh.ecoAutoWorkHint.includes('周末'), 'zh economical hint must mention weekends/holidays as off-peak');
 assert.ok(dictionary.zh.ecoAutoWorkNeedsAutoWork.includes('自动工作'), 'zh pre-req hint must point at 自动工作');
+
+// T36 模型协作规则：开启后只用子智能体派发、不组建智能体团队。
+// 原因：teammate 创建时继承 Lead 当前模型、不能按任务选模型，会让模型协作失效。
+assert.ok(
+  dictionary.zh.collabShort.includes('只') && dictionary.zh.collabShort.includes('团队'),
+  'zh collab short hint must say subagents-only / no Agent Teams: ' + dictionary.zh.collabShort,
+);
+assert.ok(dictionary.zh.collabShort.includes('不组建'), 'zh collab short hint must say 不组建智能体团队');
+assert.ok(
+  dictionary.zh.collabHint.includes('只影响之后的派发') && dictionary.zh.collabHint.includes('不组建'),
+  'zh collab expanded hint must keep scope + no-team rule: ' + dictionary.zh.collabHint,
+);
+for (const key of ['collabHint', 'collabNote']) {
+  assert.ok(
+    dictionary.zh[key].includes('继承') || dictionary.zh[key].includes('不能按任务选模型'),
+    'zh ' + key + ' must explain why teammates break model collaboration: ' + dictionary.zh[key],
+  );
+}
+assert.ok(dictionary.en.collabShort.includes('Agent Team'), 'en collab short hint must mention Agent Teams');
+assert.ok(dictionary.en.collabHint.includes('Agent Team'), 'en collab expanded hint must mention Agent Teams');
+assert.ok(dictionary.en.collabNote.includes('inherit'), 'en collab note must explain the inherited lead model');
+assert.ok(
+  !dictionary.zh.collabNote.includes('仅对 subagent 派发生效') &&
+    !dictionary.en.collabNote.includes('Only subagent dispatch can pick models'),
+  'old collab note wording must be gone',
+);
 const QUICK_ACTION_KEYS = [
   'copyHandoff',
   'copyHandoffDone',

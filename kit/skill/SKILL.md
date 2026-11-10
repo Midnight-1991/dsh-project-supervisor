@@ -31,23 +31,23 @@ metadata:
 6. **写范围不重叠**：同一文件同时只允许一个对话框写；冲突就串行或重新切分。
 7. **失败重派**：给具体修正命令，不自己接管全部实现；同一问题两次失败再升级换方案。
 8. **先判断信息缺口**：派发前分清「本工作区事实」与「外部事实」。需外部事实：命令写检索渠道（本机文档优先，其次官方文档/网页）、检索预算（次数/时长）、来源核验（链接可访问、数字抽查、抓取日期）与「不得编造链接」；工作区事实写「先读 <路径>」，不上网；混合拆「检索→实现」串行。
-9. **尊重权限边界**：不修改审批策略、沙箱模式或权限预设，不给对话框下放更高权限；子对话框权限创建时固定、审批固定 `never`，需审批动作会被自动拒绝且内部无法提权。越权需求先上报用户，不重试被拒操作；写范围只是提示，验收按文件清单核对。（可选：装 `team-permissions` 补丁后可传 `sandbox`（调研/评审 `read-only`、实现 `workspace-write`、`danger-full-access` 仅用户要求）与 `tools: read-only`（只留读/检索/汇报）；未装不要传。）
+9. **尊重权限边界**：不改审批/沙箱/权限预设，不给对话框下放更高权限；子对话框权限创建时固定、审批 `never`，需审批动作自动拒绝、无法内部提权。越权需求先上报，不重试被拒操作；写范围只是提示，验收按文件清单核对。（可选：装 `team-permissions` 补丁后可传 `sandbox`（调研/评审 `read-only`、实现 `workspace-write`、`danger-full-access` 仅用户要求）与 `tools: read-only`（只读）；未装不要传。）
 10. **工作流硬化**：计划/两段式/Gate/账本按「工作流硬化」执行；完成声明必须过 Gate，返工有上限。
 
 ## 模型协作（默认关，面板可开）
 
 配置在 `.dsh/supervisor.config.json` 的 `modelCollaboration`：`{enabled, mode, assignments, autoRoutes}`。
 - `enabled:false`（默认）：按「模型分级」建议，不强制跨模型。
-- `enabled:true, mode:"auto"`：按可编辑路由表 `autoRoutes` 选模型（空=按强弱默认：规划/评审用强模型，实现/调研/文档/测试用快模型）；模型下拉来自本机 `/models` 动态枚举（失败回退内置两档）。
-- `enabled:true, mode:"manual"`：严格按 `assignments` 的 `provider/model` 派发；空串=DSH 默认。
-- 仅 `subagent` 支持指定模型（`provider`+`model` 必须成对，可加 `reasoning_effort`）；`spawn_teammate` 不能选模型。
+- `enabled:true, mode:"auto"`：按可编辑路由表 `autoRoutes` 选模型（空=规划/评审强、实现/调研/文档/测试快）；下拉来自本机 `/models` 动态枚举（失败回退两档）。
+- `enabled:true, mode:"manual"`：按 `assignments` 的 `provider/model` 派发；空串=DSH 默认。
+- 仅 `subagent` 支持指定模型（`provider`+`model` 成对，可加 `reasoning_effort`）；`spawn_teammate` 不能选模型，故**模型协作开启时只用 `subagent` 派发、不组建智能体团队**：teammate 继承 Lead 当前模型、不能按任务选模型，建队会让协作失效；需并行开多个 subagent 或串行；用户要求建队先说明限制再按其指示执行。
 - 命令写「模型：provider/model/effort」；report/ledger 各记；不支持说明原因并回落。
 
 ## 团队复用与派发（优先唤醒，不新开）
 
 **目标**：「优先唤醒已有成员」而非每次新开：成员持久、唤醒继承旧上下文；名额有硬上限、roster 只增不减（无删除/重命名 API），按**角色**复用、不按任务 spawn。
 
-**派发顺序**：① `list_agents` + 对照 `.dsh/team-roster.md` 角色卡；② 匹配 inactive 成员 → `send_message` 唤醒，消息带 warm-start 简报（`templates/wake-brief.md`：HEAD/规则版本/任务/写范围/验收 + 先回 ≤120 字对齐摘要，确认后再动手）；③ 只有角色缺失、写范围冲突或须 fresh 才 `spawn_teammate`；④ 名额满不得 spawn（包默认 16，以 profile 为准）：复用/串行/报阻塞；⑤ 复用仍守「写者不给自己签收」。
+**派发顺序**：① `list_agents` + 对照 `.dsh/team-roster.md` 角色卡；② 匹配 inactive 成员 → `send_message` 唤醒，消息带 warm-start 简报（`templates/wake-brief.md`：HEAD/规则/任务/写范围/验收 + 先回 ≤120 字对齐摘要、确认后再动手）；③ 只有角色缺失、写范围冲突或须 fresh 才 `spawn_teammate`；④ 名额满不得 spawn（默认 16，以 profile 为准）：复用/串行/报阻塞；⑤ 复用仍守「写者不给自己签收」。
 
 **角色卡**：名册固定席位（kit-engineer 套件/脚本/分发；patch-engineer DSH 补丁/插件 host；reviewer-accept、reviewer-beginner 独立评审；researcher-* 调研；其余补 ui-engineer/verifier/docs）。字段：职责边界、写范围、最近任务、唤醒前必读、健康检查句。
 
@@ -69,14 +69,14 @@ metadata:
 4. **有界 fix loop**：blocking → 实现者修 → **scoped re-review**（只看 blocking+新 diff）；同一任务最多 2 轮，不收敛即升级：主管裁决/换人/缩范围交还用户；advisory 可记账不修，**blocking 禁止静默丢弃**；裁决进账本。
 5. **任务账本 Ledger**：每项目一份 `LEDGER.md`（模板 `templates/ledger.md`），记 **完成/决定/裁决/阻塞/重派**（时间+事件+决定+影响）；与任务板/`DECISIONS.md` 对账；换会话或上下文接近上限先读 `LEDGER.md`+`plan.md`。
 6. **技能自动触发 + 红旗借口表**：开工先列可用技能（DSH 注入 + 工作区 `.dsh/skills/`），任务与任一技能相关（哪怕 1%）就先 `skill` 加载再动手。借口一律不成立：太简单/我记得/用户赶时间/先做再补流程/没搜到。
-7. **调试 Iron Law**：**没找到根因，不许提修复方案**。四步：读全错误日志 → 最小复现（命令/输入+环境版本）→ 查最近改动（diff/日志）→ 逐段埋点定位到文件+行，一句话写出根因再修；复现不了先补日志/缩范围；3 次修不好→质疑架构并升级；修后跑回归。
+7. **调试 Iron Law**：**没找到根因，不许提修复方案**。四步：读全错误日志 → 最小复现（命令+环境版本）→ 查最近改动（diff/日志）→ 逐段埋点定位到文件+行，一句话写出根因再修；复现不了先补日志/缩范围；3 次修不好→质疑架构并升级；修后跑回归。
 8. **并行派发纪律**：**一域一代理**；**同一文件/域实现者不并行**；prompt 四要素 = 目标/输入/验收/边界（写范围+禁止项）；同一响应发起全部就绪任务；落地后跑**全量回归**并统一评审。`wait_agent` 的 `timedOut:true` 只是观察窗口到期：重 list 继续、不重发；>8 分钟任务拆 2–3 个可验收阶段。
 9. **小批量同型改动合并派发**：改名/调样式/文档链接/配置字段等机械改动跨文件时，合成一个任务、一个对话框、一次验收，只审一个 diff；不每文件开对话框。
 10. **技能/规则写作 TDD**：改 SKILL/AGENTS/模板前先写 2–3 个压力场景（期望行为+违规诱导），让 **fresh 对话框**只拿规则执行；观察漏项/误解→改规则→再测；红→改→绿才算完成，证据（场景→实际→判定）进 report/账本。
 11. **隔离基线**：每任务前确认 `git status` 干净（不干净先问清何为用户改动；做不到记基线进账本）；**单写者**（同文件/目录同时只一个对话框写）；每任务由主管 commit 一次（消息含 task id）；DSH 无 worktree，以单写者+干净基线+每任务 commit 替代。
 12. **模型分级**：brief 标建议档位——高（架构/跨模块/复杂调试/规则设计）、中（常规实现/文档/测试）、低（机械改动/格式）；**`spawn_teammate` 无 model/provider 参数**（由 DSH 配置决定），暂不能按任务选模型，用「拆分+验收强度+档位备注」补偿。
 13. **收尾菜单**：项目结束固定四步：① 全量测试/构建（不只改动相关）② 环境检查（启动命令/依赖/密钥扫描/README 可照做）③ 给用户 **3 个选项**（交付/继续/归档，带推荐）④ 执行+清临时文件+决策写 `DECISIONS.md`+交接清单。
-14. **多平台适配**：① DSH Web/CLI 共用 `.dsh/supervisor.config.json`（Web 有面板开关，CLI 无面板但规则同样生效）。② macOS（bash 3.2）：不用 `mapfile`/`${var,,}`，`sed -i ''`，路径加引号。③ Windows：`python`/`py`、`$env:DSH_HOME`、优先 `setup/install-supervisor.mjs`。④ 模板 `templates/` 与 SKILL 同目录，跨工作区安装须整目录复制。
+14. **多平台适配**：① DSH Web/CLI 共用 `.dsh/supervisor.config.json`（CLI 无面板但规则同样生效）。② macOS（bash 3.2）：不用 `mapfile`/`${var,,}`，`sed -i ''`，路径加引号。③ Windows：`python`/`py`、`$env:DSH_HOME`、优先 `setup/install-supervisor.mjs`。④ 模板 `templates/` 与 SKILL 同目录，跨工作区安装须整目录复制。
 
 > 轻量项目可只启用 plan+brief+Gate；零基础/追问/润色/派发模式章节不变。
 
@@ -184,7 +184,7 @@ metadata:
 | efficiency（默认） | 紧耦合跨文件改动、浏览器/测试迭代、≤10 分钟小修补 | 独立新文件、调研/评审、文档包、可独立验收模块、候选方案 | 日常 |
 | strict | 不写任何文件（含单文件小修、改一句话） | 所有文件写入；一个任务至少一个对话框 | 演示「主管只指挥」、高风险/需留痕项目 |
 
-**strict 流程**：① 读回模式 → ② 拆解/登记任务（含唯一写范围）→ ③ 每项开对话框、下发自包含命令 → ④ 等结果、读产物 → ⑤ 跑测试/构建/看 diff 验收 → ⑥ 集成提交 → ⑦ 汇报。自己不调用 Edit/Write。派不出（成员上限/Team 未启用）时报阻塞请用户处理；**禁止**静默改回自己写。
+**strict 流程**：① 读回模式 → ② 拆解/登记任务（含唯一写范围）→ ③ 每项开对话框、下发自包含命令 → ④ 等结果、读产物 → ⑤ 跑测试/构建/看 diff 验收 → ⑥ 集成提交 → ⑦ 汇报。自己不调用 Edit/Write。派不出（成员上限/Team 未启用）报阻塞请用户处理；**禁止**静默改回自己写。
 
 **反模式**：strict 下自己动手；efficiency 下包揽独立模块；不告知就切换模式。
 
@@ -333,7 +333,7 @@ metadata:
 - 未完成/风险：<原因+建议>  下一步：<可选动作>
 ```
 
-项目收尾按「收尾菜单」四步：全量测试 → 环境检查 → 给用户 3 选项（交付/继续/归档，带推荐）→ 执行+清理临时文件+决策写入 `research/DECISIONS.md`（项目内同名文件同理）+ 交接清单（怎么启动/部署/排查）。收尾先跑 `bash setup/supervisor-verify.sh` 全量（日常 `--fast`），输出作为 Gate 证据；上下文有风险或需换会话时按「交接单」流程写 `.dsh/handoff.md`。
+项目收尾按「收尾菜单」四步：全量测试 → 环境检查 → 给用户 3 选项（交付/继续/归档，带推荐）→ 执行+清理临时文件+决策写入 `research/DECISIONS.md` + 交接清单（启动/部署/排查）。收尾先跑 `bash setup/supervisor-verify.sh` 全量（日常 `--fast`），输出作为 Gate 证据；上下文有风险或需换会话时按「交接单」流程写 `.dsh/handoff.md`。
 
 ## 命令模板（发给对话框的 `prompt` / `send_message`）
 

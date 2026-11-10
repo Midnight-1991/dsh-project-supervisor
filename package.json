@@ -1,6 +1,6 @@
 {
   "name": "dsh-project-supervisor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Project supervisor panel for DeepSeek Harness: a read-only dashboard that checks a workspace against the supervisor kit's engineering baseline, shows the supervisor workflow and beginner safeguards, and copies ready-to-use kickoff commands.",
   "keywords": [

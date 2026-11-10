@@ -225,5 +225,5 @@ echo "  文件 $COUNT 个，约 $SIZE"
 echo
 echo "下一步:"
 echo "  1) 创建 GitHub 仓库后： cd \"$OUT\" && git init -b main && git add -A"
-echo "     git commit -m 'v1.0.0: dsh-project-supervisor' && git remote add origin <repo-url> && git push -u origin main"
+echo "     git commit -m 'v1.0.1: dsh-project-supervisor' && git remote add origin <repo-url> && git push -u origin main"
 echo "  2) 市场条目模板: setup/public/market-entry.yml → awesome-dsh-plugin/data/plugins/..."

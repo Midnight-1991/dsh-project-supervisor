@@ -1,6 +1,6 @@
 # Security Policy
 
-This is a **stable (v1.0.0)** project. Please review the code yourself before using
+This is a **stable (v1.0.1)** project. Please review the code yourself before using
 it in security-critical environments.
 
 ## Reporting a vulnerability

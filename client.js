@@ -18,7 +18,7 @@
   const PACKAGE_ID = 'dsh-project-supervisor';
   const NS = 'projectSupervisor';
   const PANEL_ID = 'supervisor';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const STYLE_ID = 'dsh-project-supervisor/style';
 
   loader.load({
@@ -42,7 +42,7 @@
         switchBoardHint: '点行尾「说明」展开该开关的完整指引；开关写入 .dsh/supervisor.config.json。',
         beginnerShort: '默认开；开工前读配置决定是否引导，安全底线始终保留。',
         autoWorkShort: '默认关；开启后主管按排队任务继续推进，危险动作只写清单。',
-        collabShort: '默认关；开启后按任务类型给 subagent 选模型。',
+        collabShort: '默认关；开启后按任务类型给 subagent 选模型；只派子智能体、不组建智能体团队。',
         polishShort: '默认开；开启时主管先把每条指令工程化再执行。',
         interviewShort: '默认开；只在「提出新项目」那轮追问需求，够用就停。',
         zoneRuntimeTitle: '运行状态',
@@ -57,7 +57,7 @@
         zoneExpand: '展开',
         zoneCollapse: '收起',
         currentProject: '当前项目',
-        versionTag: '主管插件 v1.0.0',
+        versionTag: '主管插件 v1.0.1',
         modeCardTitle: '主管工作模式',
         modeHint: '决定主管亲自做还是派给对话框；只影响之后的任务，进行中的任务不中断。',
         modeEfficiency: '效率优先',
@@ -130,7 +130,7 @@
         doctorCmd: 'bash {cwd}/setup/supervisor-doctor.sh',
         verifyCmd: 'bash {cwd}/setup/supervisor-verify.sh --fast',
         collabTitle: '模型协作',
-        collabHint: '开启后主管按任务类型给 subagent 选模型；只影响之后的派发。',
+        collabHint: '开启后主管按任务类型给 subagent 选模型，只影响之后的派发；此时只用子智能体派发、不组建智能体团队（teammate 创建时继承 Lead 模型、不能按任务选模型，建队会让模型协作失效），需要并行就开多个子智能体。',
         collabOn: '开',
         collabOff: '关',
         collabAria: '模型协作开关',
@@ -153,7 +153,7 @@
         collabAutoRoutesAria: '自动模式的路由表',
         collabAutoRoutesHint: '自动模式按这张表派发；「推荐默认」= 按任务强弱自动挑。模型列表来自本机 LLM 路由。',
         collabAutoDefault: '推荐默认',
-        collabNote: '仅对 subagent 派发生效；team 成员（teammate）不能选模型。',
+        collabNote: '原因：团队对话框（teammate）不能按任务选模型——创建时继承 Lead 当前模型，会让模型协作失效。开启模型协作后请只用 subagent 派发，需要并行就开多个子智能体。',
         projectTitle: '选择项目',
         refresh: '刷新',
         refreshing: '刷新中…',
@@ -284,7 +284,7 @@
         switchBoardHint: 'Use the Details button at each row end to expand its full guide; switches are saved to .dsh/supervisor.config.json.',
         beginnerShort: 'On by default; read at kickoff to decide whether to guide; safety bottom lines always stay on.',
         autoWorkShort: 'Off by default; when on, the supervisor keeps pushing queued tasks and only lists dangerous actions.',
-        collabShort: 'Off by default; when on, picks a model per task type for subagents.',
+        collabShort: 'Off by default; when on, picks a model per task for subagents and dispatches only to subagents — no Agent Teams.',
         polishShort: 'On by default; engineers every instruction before executing.',
         interviewShort: 'On by default; asks about requirements only for new projects and stops when enough.',
         zoneRuntimeTitle: 'Runtime',
@@ -299,7 +299,7 @@
         zoneExpand: 'Expand',
         zoneCollapse: 'Collapse',
         currentProject: 'Project',
-        versionTag: 'Supervisor plugin v1.0.0',
+        versionTag: 'Supervisor plugin v1.0.1',
         modeCardTitle: 'Supervisor mode',
         modeHint: 'Choose whether the supervisor writes itself or dispatches every write to a dialog; applies to new tasks only.',
         modeEfficiency: 'Efficiency first',
@@ -372,7 +372,7 @@
         doctorCmd: 'bash {cwd}/setup/supervisor-doctor.sh',
         verifyCmd: 'bash {cwd}/setup/supervisor-verify.sh --fast',
         collabTitle: 'Model collaboration',
-        collabHint: 'When on, the supervisor picks a model per task type for subagent dispatch only.',
+        collabHint: 'When on, the supervisor picks a model per task type for subagents; only affects later dispatches. Dispatch only to subagents, no Agent Teams — teammates inherit the lead model and cannot be assigned per-task models, so an Agent Team would negate model collaboration.',
         collabOn: 'On',
         collabOff: 'Off',
         collabAria: 'Model collaboration switch',
@@ -395,7 +395,7 @@
         collabAutoRoutesAria: 'Auto-mode routing table',
         collabAutoRoutesHint: 'Auto mode dispatches by this table; "Recommended default" picks by task difficulty. Models come from this machine\'s LLM routes.',
         collabAutoDefault: 'Recommended default',
-        collabNote: 'Only subagent dispatch can pick models; team members (teammates) cannot.',
+        collabNote: 'Why: teammates inherit the lead model when created and cannot be assigned per-task models, which breaks model collaboration. With model collaboration on, dispatch only to subagents; spawn multiple subagents when you need parallelism.',
         projectTitle: 'Choose project',
         refresh: 'Refresh',
         refreshing: 'Refreshing…',
