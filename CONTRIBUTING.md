@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for using **dsh-project-supervisor** — stable project (v1.0.1). Issues and PRs are welcome.
+Thanks for using **dsh-project-supervisor** — stable project (v1.0.2). Issues and PRs are welcome.
 
 ## Development quick start
 
@@ -26,5 +26,7 @@ CI runs the same checks on every push (`.github/workflows/verify.yml`).
 - Keep changes small and describe the verification commands you ran.
 - Docs/翻译 corrections are welcome.
 - Do not include private data (local paths, tokens, workspace names) in issues or PRs.
+- AI-assisted contributions must disclose the tool, what changed, and how it was
+  verified, per [AI_POLICY.md](AI_POLICY.md).
 - This project uses the MIT license; by contributing you agree your contributions
   are licensed under the same terms.

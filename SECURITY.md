@@ -1,6 +1,6 @@
 # Security Policy
 
-This is a **stable (v1.0.1)** project. Please review the code yourself before using
+This is a **stable (v1.0.2)** project. Please review the code yourself before using
 it in security-critical environments.
 
 ## Reporting a vulnerability
@@ -14,9 +14,12 @@ volunteers, so timelines may vary.
 
 ## Scope notes
 
-- The plugin host half exposes exactly one same-origin config endpoint, validates
-  writes under `os.homedir()`, caps request bodies at 8 KB, and never throws into
-  the DSH process on handler errors.
+- The plugin host half exposes four same-origin endpoints under
+  `/plugins/dsh-project-supervisor/`: `config` (read/write supervisor config),
+  `models` (read-only model list), `auto-work` (read-only queue view) and
+  `team-board` (read-only team/task board). Config writes are validated under
+  `os.homedir()`, request bodies are capped at 8 KB, and handler errors are
+  converted to JSON responses instead of being thrown into the DSH process.
 - The client half writes only local UI state and the same config endpoint; it does
   not send data to third parties.
 - The supervisor kit installers write only inside the target workspace/profile

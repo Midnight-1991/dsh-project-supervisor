@@ -258,18 +258,23 @@ node scripts/e2e-screenshot.mjs "http://127.0.0.1:3099/?token=<token>" /tmp/shot
 - 安装状态文件在 profile 根 `.dsh-project-supervisor.json`；同一秒内多次卸载的备份目录会自动加 `-2` 后缀。
 - `install-plugin.sh` 只做 symlink 安装（无 copy 回退）；需要复制安装请用 `node install-plugin.mjs --copy`。
 
-## 发给朋友测试
+## 从分享包安装（可选）
 
-本插件随「项目主管」分享包分发（`dist/project-supervisor-kit-<日期>.zip`）。朋友解压后：
+若拿到的是「项目主管」分享包 zip（`project-supervisor-kit-<日期>.zip`），解压后插件位于 `kit/plugin/dsh-project-supervisor/`：
 
 ```bash
-bash plugin/dsh-project-supervisor/install-plugin.sh --dry-run   # 先看计划，不写盘
-bash plugin/dsh-project-supervisor/install-plugin.sh             # 安装到默认 web profile（幂等、自动备份）
+cd kit/plugin/dsh-project-supervisor
+bash install-plugin.sh --dry-run   # 先看计划，不写盘
+bash install-plugin.sh             # 安装到默认 web profile（幂等、自动备份）
 # 刷新 DSH 页面 → 侧栏出现「主管」；改 host 半侧后需重启 dsh web 才生效
-bash plugin/dsh-project-supervisor/install-plugin.sh --uninstall # 卸载（先备份；重复卸载幂等）
+bash install-plugin.sh --uninstall # 卸载（先备份；重复卸载幂等）
 ```
 
-已知限制见本 README；第三方组件许可证见 `THIRD_PARTY_NOTICES.md`。
+也可在仓库根目录直接执行 `bash install-plugin.sh`（根目录就是插件包）。已知限制见本 README；第三方组件许可证见 `THIRD_PARTY_NOTICES.md`。
+
+## 贡献与 AI 政策
+
+欢迎 issue / PR。提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [AI_POLICY.md](AI_POLICY.md)：AI 辅助需在 PR 或 commit 中披露工具、改动内容与验证方式。安全问题请走私密渠道，见 [SECURITY.md](SECURITY.md)。
 
 ## License
 
