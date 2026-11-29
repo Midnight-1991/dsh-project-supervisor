@@ -738,6 +738,8 @@ function createTeamEventCollector() {
         subject: typeof task.subject === 'string' ? task.subject : '',
         status: typeof task.status === 'string' ? task.status : 'pending',
         ownerId: typeof task.ownerId === 'string' ? task.ownerId : null,
+        ownerName:
+          typeof task.ownerName === 'string' ? task.ownerName : prior ? prior.ownerName : null,
         blockedBy: Array.isArray(task.blockedBy)
           ? task.blockedBy.filter((value) => typeof value === 'string').slice(0, 50)
           : [],
@@ -799,6 +801,7 @@ function buildTeamBoardPayload(state, location) {
       subject: task.subject,
       status: task.status,
       ownerName:
+        (typeof task.ownerName === 'string' && task.ownerName) ||
         (task.ownerId && memberNames.get(task.ownerId)) ||
         (task.ownerId && state.rootId && task.ownerId === state.rootId ? 'lead' : null),
       blockedBy: task.blockedBy,

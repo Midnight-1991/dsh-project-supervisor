@@ -820,6 +820,41 @@ try {
     assert.ok(readFileSync(teamLogFile).equals(teamLogBytesBefore), 'team-board GET must not modify the session log');
     pass('team-board parses members/tasks/messages (revision dedupe, pending diff, preview truncate)');
 
+    // DSH 0.2.2-rc.5 shape: no team/member events; task snapshots carry ownerName.
+    const rc5SessionId = 'session-66666666-7777-8888-9999-aaaaaaaaaaaa';
+    const rc5SessionDir = path.join(
+      process.env.DSH_HOME,
+      'sessions',
+      escapeWorkspacePath(realWorkspace),
+      rc5SessionId,
+    );
+    mkdirSync(rc5SessionDir, { recursive: true });
+    writeZstdJsonlLog(path.join(rc5SessionDir, 'session.v4.jsonl.zstd'), [
+      { type: 'session', id: 'session-root-rc5', cwd: realWorkspace },
+      {
+        type: 'team/task',
+        time: 1793468100000,
+        data: { version: 2, teamId: 'team-rc5', task: { id: 'task-rc5-1', revision: 1, subject: 'rc5 owned', description: '', status: 'in_progress', ownerId: 'session-someone-else', ownerName: 'researcher-dsh', blockedBy: [], writeScopes: [] } },
+      },
+      {
+        type: 'team/task',
+        time: 1793468101000,
+        data: { version: 2, teamId: 'team-rc5', task: { id: 'task-rc5-2', revision: 1, subject: 'rc5 unowned', description: '', status: 'pending', ownerId: 'session-someone-else', blockedBy: [], writeScopes: [] } },
+      },
+    ]);
+    const rc5LogFile = path.join(rc5SessionDir, 'session.v4.jsonl.zstd');
+    const rc5LogBytesBefore = readFileSync(rc5LogFile);
+    result = await call({ handler: teamBoardRoute, url: teamBoardUrl(workspace, rc5SessionId) });
+    assert.equal(result.status, 200);
+    assert.equal(result.json.exists, true);
+    assert.equal(result.json.members.length, 0, 'rc.5 writes no team/member events');
+    const rc5Owned = result.json.tasks.find((task) => task.id === 'task-rc5-1');
+    assert.equal(rc5Owned.ownerName, 'researcher-dsh', 'rc.5 ownerName snapshot must win over the member table');
+    const rc5Unowned = result.json.tasks.find((task) => task.id === 'task-rc5-2');
+    assert.equal(rc5Unowned.ownerName, null, 'no ownerName + no members + non-root owner must fall back to null');
+    assert.ok(readFileSync(rc5LogFile).equals(rc5LogBytesBefore), 'team-board GET must not modify the rc.5 log');
+    pass('team-board reads the rc.5 ownerName snapshot and falls back to null without members');
+
     result = await call({
       handler: teamBoardRoute,
       url: teamBoardUrl(workspace, teamSessionId.slice('session-'.length)),

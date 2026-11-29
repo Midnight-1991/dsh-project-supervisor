@@ -2,6 +2,24 @@
 
 格式：`## [版本] 日期` + 变更分类。版本号与同目录 `VERSION` 一致（源工作区为 `setup/VERSION`）。
 
+## [2.0.2] 2026-11-29
+
+### 版本推进
+
+- 套件 **2.0.1 → 2.0.2**、插件 **1.0.1 → 1.0.2**（DSH 0.2.2-rc.5 兼容修复；无接口/配置字段变更）。
+
+### 变更
+
+- **P1 ownerName**：team-board 采集 rc.5 任务快照的 `ownerName`，payload 优先级 `ownerName → 成员表 → lead → null`；rc.1 无该字段时行为不变，修复 rc.5 下非 lead 任务 owner 显示 null。
+- **P2 历史字段**：DSH 0.2.2-rc.5 起 `team/member` 与 `team/message/queued` 为历史字段；检测到 rc.5 形状（无成员且任务带 `ownerName`）时，成员与待投递计数显示「—」，卡片 hint 中英改为中性版本说明；`peerDependencies` 改为 `>=0.2.2-rc.1`。
+- **rc.5 smoke**：新增 `scripts/rc5-smoke.mjs`，隔离 `DSH_HOME` 真启动 0.2.2-rc.5，覆盖四路由、缺 `session` 400、首页与 client bundle，共 13 checks；缺运行时 SKIP、`--require` 失败。
+- **AI 政策**：新增 `AI_POLICY.md`（披露档：欢迎 AI 辅助，需说明工具、改动与验证方式）。
+
+### 验证
+
+- `smoke` **214 keys x2**、`host-smoke` **51 checks**、`compat-check` **34/0**、`rc5-smoke` **13 checks / exit 0**、`node --check` 4 文件全绿。
+- 源工作区 `sync-kit --check` **58/58**；`supervisor-verify` **11 / 1 / 0**，唯一 FAIL 为 `push-norms` 密钥扫描既有误报（非本批）。
+
 ## [2.0.1] 2026-11-10
 
 ### 版本推进

@@ -18,7 +18,7 @@
   const PACKAGE_ID = 'dsh-project-supervisor';
   const NS = 'projectSupervisor';
   const PANEL_ID = 'supervisor';
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.2';
   const STYLE_ID = 'dsh-project-supervisor/style';
 
   loader.load({
@@ -57,7 +57,7 @@
         zoneExpand: '展开',
         zoneCollapse: '收起',
         currentProject: '当前项目',
-        versionTag: '主管插件 v1.0.1',
+        versionTag: '主管插件 v1.0.2',
         modeCardTitle: '主管工作模式',
         modeHint: '决定主管亲自做还是派给对话框；只影响之后的任务，进行中的任务不中断。',
         modeEfficiency: '效率优先',
@@ -89,7 +89,7 @@
         ecoAutoWorkLocalSaved: '更经济的自动化设置已存浏览器（重启 DSH 后请重新设置）',
         ecoAutoWorkNeedsAutoWork: '请先开启「自动工作」再启用此项',
         teamCardTitle: '团队与任务',
-        teamCardHint: '只读：从 lead 会话日志解析 Agent Teams 成员、任务板（取最新 revision）与待投递消息；随顶部「刷新」按钮一起更新。',
+        teamCardHint: '只读：从 lead 会话日志解析 Agent Teams 成员、任务板（取最新 revision）与待投递消息；DSH 0.2.2-rc.5 起 team/member 与 message/queued 是历史字段（成员由子代理目录提供、新消息走 Agent inbox），成员/待投递可能为「—」或 0，任务板不受影响；随顶部「刷新」按钮一起更新。',
         teamMembers: '成员',
         teamTasks: '任务',
         teamPending: '待投递',
@@ -299,7 +299,7 @@
         zoneExpand: 'Expand',
         zoneCollapse: 'Collapse',
         currentProject: 'Project',
-        versionTag: 'Supervisor plugin v1.0.1',
+        versionTag: 'Supervisor plugin v1.0.2',
         modeCardTitle: 'Supervisor mode',
         modeHint: 'Choose whether the supervisor writes itself or dispatches every write to a dialog; applies to new tasks only.',
         modeEfficiency: 'Efficiency first',
@@ -331,7 +331,7 @@
         ecoAutoWorkLocalSaved: 'More economical automation saved in browser (re-set after a DSH restart)',
         ecoAutoWorkNeedsAutoWork: 'Turn on \"Auto work\" first',
         teamCardTitle: 'Team & tasks',
-        teamCardHint: 'Read-only: members, task board (latest revision) and pending messages parsed from the Lead session log; updated together with the top Refresh button.',
+        teamCardHint: 'Read-only: members, task board (latest revision) and pending messages parsed from the Lead session log. Since DSH 0.2.2-rc.5, team/member and message/queued are historical fields (members come from the subagent catalog, new sends use the Agent inbox); members/pending may show "—" or 0, and the task board is unaffected. Updated together with the top Refresh button.',
         teamMembers: 'Members',
         teamTasks: 'Tasks',
         teamPending: 'Pending',
@@ -2083,13 +2083,23 @@
         const boardMembers = boardReady ? (board.data.members || []).length : 0;
         const boardTasks = boardReady ? (board.data.tasks || []).length : 0;
         const boardPending = boardReady ? ((board.data.messages && board.data.messages.pending) || 0) : 0;
+        // rc.5 writes no team/member events but stamps task snapshots with ownerName;
+        // tasks with only ownerId (rc.1) never trigger this gate.
+        const boardRc5Shape =
+          boardReady &&
+          (board.data.members || []).length === 0 &&
+          (board.data.tasks || []).some((task) => task && typeof task.ownerName === 'string' && task.ownerName);
         const fillTemplate = (template, values) =>
           String(template).replace(/\{(\w+)\}/g, (match, name) =>
             values && values[name] != null ? String(values[name]) : match,
           );
         const workZoneSummary = t('zoneWorkSummary');
         const runtimeZoneSummary = boardReady
-          ? fillTemplate(t('zoneRuntimeSummary'), { members: boardMembers, tasks: boardTasks, pending: boardPending })
+          ? fillTemplate(t('zoneRuntimeSummary'), {
+              members: boardRc5Shape ? '—' : boardMembers,
+              tasks: boardTasks,
+              pending: boardRc5Shape ? '—' : boardPending,
+            })
           : t('zoneRuntimeDegraded');
         const checksZoneSummary = fillTemplate(t('zoneChecksSummary'), { ready: okCount });
         const actionsZoneSummary = t('zoneActionsSummary');
@@ -2278,9 +2288,9 @@
                       h(
                         'div',
                         { key: 'stats', className: 'psup-counts' },
-                        h('span', { className: 'psup-count' }, t('teamMembers') + ' ' + String((board.data.members || []).length)),
+                        h('span', { className: 'psup-count' }, t('teamMembers') + ' ' + (boardRc5Shape ? '—' : String((board.data.members || []).length))),
                         h('span', { className: 'psup-count' }, t('teamTasks') + ' ' + String((board.data.tasks || []).length)),
-                        h('span', { className: 'psup-count' }, t('teamPending') + ' ' + String((board.data.messages && board.data.messages.pending) || 0)),
+                        h('span', { className: 'psup-count' }, t('teamPending') + ' ' + (boardRc5Shape ? '—' : String((board.data.messages && board.data.messages.pending) || 0))),
                       ),
                       (board.data.members || []).length > 0
                         ? h(
