@@ -153,7 +153,7 @@ if [ "$WITH_RESEARCH" -eq 1 ] && [ "$(count_md "$KIT_DIR/research")" -eq 0 ]; th
   MISSING+=("research/*.md（--with-research）")
 fi
 if [ "$WITH_SETUP" -eq 1 ]; then
-  for f in install-supervisor.sh install-supervisor.mjs sync-kit.sh selftest.sh verify-facts.sh build-dist.sh build-public-repo.sh supervisor-doctor.sh supervisor-verify.sh 一键安装口令.md 安装说明.md 朋友测试指南.md team-roster.template.md team-ledger.template.md CHANGELOG.md; do
+  for f in install-supervisor.sh install-supervisor.mjs sync-kit.sh selftest.sh verify-facts.sh build-dist.sh build-public-repo.sh supervisor-doctor.sh supervisor-verify.sh 一键安装口令.md 安装说明.md team-roster.template.md team-ledger.template.md CHANGELOG.md; do
     need_file "$f"
   done
 fi
@@ -349,7 +349,7 @@ fi
 # ---- 4.6) 可选：工程化脚本放进 <ws>/setup/（默认只补缺失；--force 才覆盖） --
 if [ "$WITH_SETUP" -eq 1 ]; then
   SETUP_DEST="$TARGET/setup"
-  SETUP_FILES=(install-supervisor.sh install-supervisor.mjs sync-kit.sh selftest.sh verify-facts.sh build-dist.sh build-public-repo.sh supervisor-doctor.sh supervisor-verify.sh 一键安装口令.md 安装说明.md 朋友测试指南.md AGENTS.supervisor.md 主管手册.md DECISIONS.template.md team-roster.template.md team-ledger.template.md VERSION CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md)
+  SETUP_FILES=(install-supervisor.sh install-supervisor.mjs sync-kit.sh selftest.sh verify-facts.sh build-dist.sh build-public-repo.sh supervisor-doctor.sh supervisor-verify.sh 一键安装口令.md 安装说明.md AGENTS.supervisor.md 主管手册.md DECISIONS.template.md team-roster.template.md team-ledger.template.md VERSION CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md)
   SETUP_WRITTEN=0
   SETUP_OVERWRITTEN=0
   SETUP_SKIPPED=0

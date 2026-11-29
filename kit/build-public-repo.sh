@@ -61,7 +61,7 @@ cp "$SETUP/THIRD_PARTY_NOTICES.md" "$OUT/THIRD_PARTY_NOTICES.md"
 KIT_FILES=(
   install-supervisor.sh install-supervisor.mjs
   AGENTS.supervisor.md 主管手册.md DECISIONS.template.md
-  VERSION CHANGELOG.md 安装说明.md 朋友测试指南.md 一键安装口令.md
+  VERSION CHANGELOG.md 安装说明.md 一键安装口令.md
   sync-kit.sh selftest.sh verify-facts.sh build-dist.sh build-public-repo.sh
   supervisor-doctor.sh supervisor-verify.sh
   team-roster.template.md team-ledger.template.md

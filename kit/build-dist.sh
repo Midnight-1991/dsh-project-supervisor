@@ -230,7 +230,6 @@ REQUIRED_FILES=(
   主管手册.md
   安装说明.md
   一键安装口令.md
-  朋友测试指南.md
   THIRD_PARTY_NOTICES.md
   supervisor-doctor.sh
   supervisor-verify.sh
@@ -282,8 +281,6 @@ TPL_COUNT="$(find "$PKG_VERIFY/skill-improving-prompts/templates" -maxdepth 1 -t
 grep -q 'Igor Wnek' "$PKG_VERIFY/skill-improving-prompts/LICENSE" || die "skill-improving-prompts/LICENSE 缺少 Copyright (c) 2026 Igor Wnek"
 grep -q 'Igor Wnek' "$PKG_VERIFY/THIRD_PARTY_NOTICES.md" || die "THIRD_PARTY_NOTICES.md 缺少 improving-prompts 版权信息"
 grep -q 'MIT License' "$PKG_VERIFY/THIRD_PARTY_NOTICES.md" || die "THIRD_PARTY_NOTICES.md 缺少 MIT 全文"
-grep -q 'sha256' "$PKG_VERIFY/朋友测试指南.md" || die "朋友测试指南.md 缺少 sha256 校验步骤"
-grep -q '卸载' "$PKG_VERIFY/朋友测试指南.md" || die "朋友测试指南.md 缺少卸载步骤"
 grep -q 'Copyright (c) 2026 dsh-project-supervisor contributors' "$PKG_VERIFY/plugin/dsh-project-supervisor/LICENSE" || die "插件 LICENSE 版权行应为 workspace"
 if grep -q 'workpsace' "$PKG_VERIFY/plugin/dsh-project-supervisor/LICENSE"; then die "插件 LICENSE 仍有 workpsace 拼写错误"; fi
 echo "  校验:   zip 可解压，必需文件 $VERIFIED/${#REQUIRED_FILES[@]} 通过；主管模板 $SUP_TPL_COUNT 个、主管脚本 $SUP_SCRIPT_COUNT 个、references $REF_COUNT 个、templates $TPL_COUNT 个；合规检查通过"

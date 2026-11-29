@@ -18,7 +18,7 @@
 #   4) 权限补丁状态：调用 python3 patch.py status，调用失败记 FAIL（已应用/未应用都算 PASS）。
 #   5) 上下文预算与许可证：AGENTS.md ≤ 13000B、主管 SKILL ≤ 38000B、模板 ≤ 80 行；P0 两脚本存在可执行；两技能 catalog 元数据（description+whenToUse）不超过
 #      700/500 字符；improving-prompts 正文引用的 references/templates 文件都存在；LICENSE 与
-#      THIRD_PARTY_NOTICES.md 含 MIT 版权行；朋友测试指南存在。任何缺失记 FAIL。
+#      THIRD_PARTY_NOTICES.md 含 MIT 版权行。任何缺失记 FAIL。
 #   6) 工作流硬化软检查：AGENTS.md 含「工作流硬化」或「红旗」关键词记 PASS，缺失只记 WARN（不阻塞）。
 #
 # 汇总 PASS/WARN/FAIL：仅 FAIL 时 exit 1（链接失效、星数漂移只警告不阻塞）。
@@ -287,15 +287,12 @@ if not license_path.exists() or 'Igor Wnek' not in license_path.read_text(encodi
 notices = root / 'setup/THIRD_PARTY_NOTICES.md'
 if not notices.exists() or 'Igor Wnek' not in notices.read_text(encoding='utf-8', errors='replace'):
     problems.append('setup/THIRD_PARTY_NOTICES.md 缺失或不含第三方版权行')
-guide = root / 'setup/朋友测试指南.md'
-if not guide.exists():
-    problems.append('setup/朋友测试指南.md 缺失')
 for item in problems:
     print(item)
 sys.exit(1 if problems else 0)
 PYEOF
   then
-    pass "上下文预算与许可证自检（体量/catalog/引用/LICENSE/朋友指南）全部通过"
+    pass "上下文预算与许可证自检（体量/catalog/引用/LICENSE）全部通过"
   else
     fail "上下文预算或许可证自检失败（见上）"
   fi

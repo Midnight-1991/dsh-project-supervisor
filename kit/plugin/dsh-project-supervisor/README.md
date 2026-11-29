@@ -240,7 +240,7 @@ node scripts/e2e-screenshot.mjs "http://127.0.0.1:3099/?token=<token>" /tmp/shot
 - **路径**：home 目录用 `os.homedir()`（Windows 没有 `$HOME`）；home 归属判断按平台分隔符，Windows 下大小写不敏感；`C:\Users\...` 路径按 Windows 语义处理。
 - **不让 DSH 崩**：导入插件无副作用；`apply()` 整体 try/catch（host API 缺失/路由注册失败只禁用面板，不影响 profile 加载）；HTTP handler 任何异常都返回 JSON，响应已断开也不会抛到进程；损坏的 `supervisor.config.json` 自动回退默认值。
 - **已验证**：`node scripts/compat-check.mjs`（34 项）覆盖 win32 路径模拟（盘符/反斜杠/大小写/UNC/越界）、apply 异常注入、403/400/405/413/损坏配置/断连响应、安装/卸载/幂等/回滚；macOS 真机 e2e 仍全 PASS。
-- **没验证的**：真机 Windows 硬件与 DSH 进程（本机是 macOS）。朋友请按《朋友测试指南》第 8 节做一次人工冒烟。
+- **没验证的**：真机 Windows 硬件与 DSH 进程（本机是 macOS）。请在真机 Windows 上做一次人工冒烟。
 - **恢复**：若 DSH 起不来，`node install-plugin.mjs --uninstall`（非默认 profile 加 `--profile <目录>`）后重启；仍不行就删 profile `package.json` 里 `dsh-project-supervisor` 的两处条目。
 
 ## 限制（v1.0.2）
@@ -269,7 +269,7 @@ bash plugin/dsh-project-supervisor/install-plugin.sh             # 安装到默�
 bash plugin/dsh-project-supervisor/install-plugin.sh --uninstall # 卸载（先备份；重复卸载幂等）
 ```
 
-完整测试清单、反馈模板与已知限制见分享包根目录的 `朋友测试指南.md`；第三方组件许可证见 `THIRD_PARTY_NOTICES.md`。
+已知限制见本 README；第三方组件许可证见 `THIRD_PARTY_NOTICES.md`。
 
 ## License
 

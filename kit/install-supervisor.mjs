@@ -31,7 +31,7 @@ const PROJECT_SKILL_TEMPLATES = ['plan.md', 'task-brief.md', 'ledger.md', 'revie
 const SETUP_FILES = [
   'install-supervisor.sh', 'install-supervisor.mjs', 'sync-kit.sh', 'selftest.sh', 'verify-facts.sh',
   'build-dist.sh', 'build-public-repo.sh', 'supervisor-doctor.sh', 'supervisor-verify.sh',
-  '一键安装口令.md', '安装说明.md', '朋友测试指南.md',
+  '一键安装口令.md', '安装说明.md',
   'AGENTS.supervisor.md', '主管手册.md', 'DECISIONS.template.md', 'team-roster.template.md',
   'team-ledger.template.md', 'VERSION', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
 ];

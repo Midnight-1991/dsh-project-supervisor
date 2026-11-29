@@ -485,7 +485,6 @@ skill-improving-prompts/LICENSE
 skill-improving-prompts/references/diagnosis.md
 skill-improving-prompts/templates/prompt-skeleton.md
 主管手册.md
-朋友测试指南.md
 THIRD_PARTY_NOTICES.md
 patches/team-permissions/patch.py
 patches/auto-work-timed-ask/patch.py
@@ -519,8 +518,6 @@ EOF
   grep -q 'Igor Wnek' "$pkg/skill-improving-prompts/LICENSE" || return 1
   grep -q 'Igor Wnek' "$pkg/THIRD_PARTY_NOTICES.md" || return 1
   grep -q 'MIT License' "$pkg/THIRD_PARTY_NOTICES.md" || return 1
-  grep -q 'sha256' "$pkg/朋友测试指南.md" || return 1
-  grep -q '卸载' "$pkg/朋友测试指南.md" || return 1
   grep -q 'Copyright (c) 2026 dsh-project-supervisor contributors' "$pkg/plugin/dsh-project-supervisor/LICENSE" || return 1
   if grep -q 'workpsace' "$pkg/plugin/dsh-project-supervisor/LICENSE"; then return 1; fi
   # 包内不得有 <HOME>/ 绝对路径

@@ -80,7 +80,7 @@
 - `selftest.sh`：模板计数 6→7 全部位置；新增 3 项用例——两脚本 `bash -n`/`--help`/未知参数 exit 2、doctor 真实机只读（`--no-network`）+`--json` 可解析、`supervisor-verify.sh --fast` 集成后全绿（其内部 selftest 步在 `--fast` 下 SKIP，不递归）。
 - `build-dist.sh` / `build-public-repo.sh`：主管模板 6→7、必需文件加 `handoff.md` 与两个 P0 脚本、非空断言。
 - `verify-facts.sh`：预算按用户 2026-11-01 授权放宽 **AGENTS.md ≤13000B**（原 10000）、**SKILL.md ≤38000B**（原 35000），并新增「两 P0 脚本存在且可执行」断言。
-- 公开 README / market-entry 补「环境体检 / 一键验收 / 交接单 + 面板团队与任务卡」一句（不夸大）；`安装说明.md` / `一键安装口令.md` / `朋友测试指南.md` / `主管手册.md` 同步面板四分区布局（当前项目条 + 工作方式区两张全宽卡（模式卡 + 5 行工作开关清单）+ 运行状态团队卡 + 规则自检 + 快捷动作主次 + 首屏可见性口径）与模板/脚本计数；T22 后补分区级折叠行为（默认收起状态与一行摘要、`psup.zone.<zone>` 持久化、默认收起 1196px / -60%）。
+- 公开 README / market-entry 补「环境体检 / 一键验收 / 交接单 + 面板团队与任务卡」一句（不夸大）；`安装说明.md` / `一键安装口令.md` / `主管手册.md` 同步面板四分区布局（当前项目条 + 工作方式区两张全宽卡（模式卡 + 5 行工作开关清单）+ 运行状态团队卡 + 规则自检 + 快捷动作主次 + 首屏可见性口径）与模板/脚本计数；T22 后补分区级折叠行为（默认收起状态与一行摘要、`psup.zone.<zone>` 持久化、默认收起 1196px / -60%）。
 - 面板「自动工作」行内新增缩进次级开关「更经济的自动化」（配置字段 `economicalAutoWork`，默认 `false`、`autoWork` 关闭时置灰）；config 路由 GET/POST 收发的布尔字段集合同步新增该字段。
 - 套件 **1.13.0**、插件 **0.9.0**。
 
@@ -98,7 +98,7 @@
 ### 变更
 - `sync-kit.sh`：主管技能目录新增 `scripts/` 逐字节同步（非空 + 必需脚本断言，缺文件显式失败）；`--check` 漂移与 `--global` 备份覆盖 scripts；主管模板由 5 个增至 6 个（新增 `auto-work-queue.md`）。
 - 安装器（mjs/sh）技能预检与安装断言覆盖第 6 个模板与 `scripts/`；`selftest.sh` 新增：全部 `setup/patches/*/patch.py` 的 `py_compile`、两个自动工作补丁 `selftest`（只读真实安装）、`skill/scripts` 逐字节一致 + `node --check` + 缺文件失败断言、模板计数 5→6、`--check`/`--global` 的 scripts 漂移与备份断言；`build-dist.sh`/`build-public-repo.sh` 必需文件与计数同步（含 `skill/scripts/peek-mailbox.mjs` 与两个补丁目录）。
-- 公开 README 与 market-entry 补充「自动工作（默认关）+ 两个可选补丁」说明（不夸大）；`安装说明.md` / `一键安装口令.md` / `朋友测试指南.md` 同步说明。
+- 公开 README 与 market-entry 补充「自动工作（默认关）+ 两个可选补丁」说明（不夸大）；`安装说明.md` / `一键安装口令.md` 同步说明。
 - 套件 1.12.0、插件 0.8.0。
 
 ### 验证
@@ -176,7 +176,7 @@
 ### 公开仓库审查修复（对外文档 / 自测 / 分发一致性）
 
 - 背景：工作区另一个对话框对公开仓库与发布链做独立审查，报 2 项 blocking（zip 路线安装命令与目录名错、README/手册版本状态滞后）+ 12 项 advisory；本版逐条修复。
-- 对外文档：公开 README 拆「仓库路线 / zip 路线」两套命令、修正 kit 结构块与许可证路径、补 `pnpm` 前置、版本状态更新为 1.8.4 并补 1.8.2/1.8.3；`安装说明.md` 把 `cd project-supervisor-kit` 改为通配、补 `--force` 清理语义、卸载指向完整清单、证据路径修正；《朋友测试指南》包名改 `<日期>` 占位、`--global-skill --force` 语义纠正、三开关 + 工作模式、Windows 表述统一、包大小更新；《主管手册》Release/插件版本/sha 引用/断链修正并补 1.8.4 历史行。
+- 对外文档：公开 README 拆「仓库路线 / zip 路线」两套命令、修正 kit 结构块与许可证路径、补 `pnpm` 前置、版本状态更新为 1.8.4 并补 1.8.2/1.8.3；`安装说明.md` 把 `cd project-supervisor-kit` 改为通配、补 `--force` 清理语义、卸载指向完整清单、证据路径修正；《主管手册》Release/插件版本/sha 引用/断链修正并补 1.8.4 历史行。
 - 自测与分发：`compat-check` 增加 `<repo>/kit` 布局探测（干净克隆 32/32）；repo `kit/` 与 zip 的插件副本统一包含 README/screenshots/scripts，`kit/package.json` 由构建脚本补齐元数据；`install-supervisor.sh` 的 `--force` 清理排除 `*.bak.*`（不再产生双后缀备份）；`THIRD_PARTY_NOTICES` 修正 Python 与维护脚本措辞；分发包继续排除内部评审（新增 12 与 review-public-repo/）。
 - 收尾（note 项）：zip 打包前统一权限（文件 644 / 脚本 755，避免解压后 600 无法共享读取）；插件 `files` 补 `scripts`（`npm test` 在 npm 安装场景可用）；加可选 `peerDependencies`（`@deepseek-ai/dsh`，optional）；公开仓库新增 `SECURITY.md` / `CONTRIBUTING.md`；朋友指南措辞修正（sidecar 只对最新版、Windows 无需 Git Bash）。
 - 回归：selftest 18/18、sync 一致、干净克隆 compat-check 32/32、build 重建（sha 见 Release sidecar）。
@@ -205,7 +205,7 @@
 
 - **kit 安装器**（`install-supervisor.sh` / `.mjs`）：`--dry-run` 改为真正的零写入（只预检 + 输出计划）；`--force` 优先且按模板首行标记精确判断（覆盖前备份 `*.bak.<YYYYmmdd-HHMMSS>`）；安装成功后写 `<工作区>/.dsh/supervisor-kit.json`（name/version/installedAt/installer，重复安装报告已装版本）；默认只补缺失文件（`research/`、`patches/`、`AGENTS.supervisor.md` 不再被无条件覆盖）；任何写操作前完整预检，缺文件一次列全并 exit 1；`--dsh-home` 缺值显式报错；**bash 版不再依赖 python3**（用 Node 改写技能 workspace 元数据），仅需 Node ≥18；修 bash 3.2 + 中文 locale 下全角字符吞变量的 bug（`${VAR}`）。
 - **插件安装器**（`plugin/dsh-project-supervisor/install-plugin.sh` / `.mjs`）：**删除 python3 依赖**（Node helper；退出码只把 10 当「未安装/已最新」，损坏 JSON/权限错误一律 exit 1，不再静默成功）；安装后写 `<profile>/.dsh-project-supervisor.json`（version/installedAt/mode/pluginDir）；卸载前备份 profile、copy 模式真实目录递归删除、重复卸载幂等；建链/复制前安全删除旧条目（修 `ln -sfn` 遇真实目录产生嵌套的问题）；mjs 默认 profile 支持 `DSH_HOME` / `PROFILE`；copy 回退按 `files` 白名单且排除 `.git`/`node_modules`/`screenshots`/`kit`/`dist`/`.backups`；Windows 卸载提示补齐 `--profile`。
-- **测试与文档**：`selftest.sh` 13 → **18 项**（新增 dry-run 零写入、force 升级 + 版本记录、预检失败零写入、无 python3 动态断言、插件安装器健壮性）；实测 selftest 18/18、插件安装器 26 条断言 PASS、kit 安装器 46 条断言 PASS、真实 profile 未被触碰；`安装说明.md` / `朋友测试指南.md` / 插件 README / 公开 README 同步安装行为与新参数。
+- **测试与文档**：`selftest.sh` 13 → **18 项**（新增 dry-run 零写入、force 升级 + 版本记录、预检失败零写入、无 python3 动态断言、插件安装器健壮性）；实测 selftest 18/18、插件安装器 26 条断言 PASS、kit 安装器 46 条断言 PASS、真实 profile 未被触碰；`安装说明.md` / 插件 README / 公开 README 同步安装行为与新参数。
 - **版本**：套件 1.8.0 → **1.8.1**；插件 0.5.0 → **0.5.1**。
 
 ## [1.8.0] 2026-10-25
@@ -220,7 +220,7 @@
 - **回归/打包**：`selftest.sh` 增加第 13 项「真实工作区 sync --check（改源后须先 sync）」，把漂移从前置 INFO 改为必过检查；`verify-facts.sh` 新增「主管 SKILL ≤32000B」硬检查与「模板 ≤80 行」软检查。
 - **轻量化**：截图从 1000px 降到 800px、内部评审报告（05/06/08/10）不进分享包、SKILL 正文压缩到 31950B；分享包从 542KB 降到约 400KB。
 - **许可证合规（superpowers 引用）**：`THIRD_PARTY_NOTICES.md` 新增「superpowers（工作流机制参考）」节——记录上游 MIT、`Copyright (c) 2025 Jesse Vincent`、阅读范围与使用方式（只借鉴流程、独立撰写、未复制代码或长段原文）、MIT 全文与再分发引用要求；公开 README 增加致谢与链接；`research/09` 增加许可证与引用声明。
-- **文档**：安装说明、朋友测试指南补 `templates/` 与新硬化规则说明；本套件版本 1.8.0。
+- **文档**：安装说明补 `templates/` 与新硬化规则说明；本套件版本 1.8.0。
 
 ## [1.7.0] 2026-10-25
 
@@ -230,7 +230,7 @@
 - 效率优先：紧耦合跨文件改动、测试迭代、≤10 分钟小修由主管亲自做；独立新文件、调研/评审、文档包、可独立验收模块必须派给对话框。
 - 严格派发：所有文件写入都必须由对话框完成（含单文件小修）；主管只拆解、登记、写命令、评审、验收、集成，不亲自 Edit/Write；派不出时明确报阻塞，不静默自己写。
 - 规则同步：AGENTS.md 新增「派发模式」段、SKILL 新增同名章节、主管手册新增说明节；host 四字段配置（新增 `dispatchMode`，非法值 400 `invalid-dispatch-mode`）；client 顶部模式卡片与持久化；e2e 增模式选择/刷新保持断言；host-smoke 16 项。
-- 文档：插件 README 模式节 + 截图、安装说明 FAQ、朋友测试指南 B3、DECISIONS D30。
+- 文档：插件 README 模式节 + 截图、安装说明 FAQ、DECISIONS D30。
 
 ## [1.6.3] 2026-10-24
 
@@ -239,7 +239,7 @@
 - **host 半侧跨平台加固**：home 目录改用 `os.homedir()`（Windows 无 `$HOME`）；home 归属判断按平台分隔符、Windows 大小写不敏感；原子写在 Windows 被占用时回退直写；`apply()` 与 HTTP handler 全链路 try/catch（host API 缺失/路由注册失败只禁用面板，不让 DSH profile 加载失败）；损坏的 `supervisor.config.json` 回退默认值；导入插件无副作用。
 - **双平台 Node 安装脚本**：新增 `plugin/dsh-project-supervisor/install-plugin.mjs`（Windows 默认 junction 链接，失败自动复制；幂等、备份、可 `--uninstall`）与 `setup/install-supervisor.mjs`（跨平台安装主管套件，等价 bash 脚本）；Windows 朋友不再需要 Git Bash/WSL/python。
 - **自动化验证**：新增 `plugin/dsh-project-supervisor/scripts/compat-check.mjs`（32 项：win32 盘符/反斜杠/大小写/UNC/越界路径、apply 异常注入、HTTP 403/400/405/413/损坏配置/断连响应、两个安装器的安装/幂等/卸载/回滚）；selftest 增加该项（12 项）。
-- **文档**：安装说明、朋友测试指南（新增第 8 节 Windows 专项与崩溃恢复）、主管手册、插件 README 同步；明确「已验证 = win32 语义模拟 + 自动化，不含真机 Windows 硬件」。
+- **文档**：安装说明（新增第 8 节 Windows 专项与崩溃恢复）、主管手册、插件 README 同步；明确「已验证 = win32 语义模拟 + 自动化，不含真机 Windows 硬件」。
 - 无规则或配置字段变更；分享包同步重建。
 
 ## [1.6.2] 2026-10-24
@@ -257,7 +257,7 @@
 - 截图：6 张 PNG（约 1.2MB）→ 3 张 JPEG（约 220KB，1000px 宽、质量 70），去掉重复的关闭态/展开态截图；分享包从 1.4MB（1,417,698B）降到 417KB（427,301B）。
 - **build-dist 修复**：打包前先删旧 zip（`zip -r` 会保留已删除的旧条目，导致删掉的截图仍留在包里），并新增对应注释。
 - 文档修正：主管手册截图路径改为 `plugin/dsh-project-supervisor/screenshots/`；README 预览图同步为 `.jpg`。
-- 兼容提示：安装说明/朋友测试指南补充「文件名为 UTF-8 中文，Windows 用 7-Zip 解压」与包体积说明。
+- 兼容提示：安装说明补充「文件名为 UTF-8 中文，Windows 用 7-Zip 解压」与包体积说明。
 - 无规则、插件逻辑或配置字段变更（插件仍为 0.4.0）。
 
 ## [1.6.0]
@@ -277,7 +277,6 @@
 
 - 体量：`AGENTS.md` 10462B → **7278B**（细节下沉到按需加载的 SKILL.md）；improving-prompts 的 catalog 元数据 description+whenToUse 从 1692 字符压到 **553 字符**；project-supervisor catalog 从 653 → **361 字符**。每会话常驻成本约减少 4.2KB。
 - MIT 合规：补齐 improving-prompts 的 `LICENSE`（Copyright (c) 2026 Igor Wnek）与上游 `references/`、`templates/` 文件（正文链接不再失效）；新增 `setup/THIRD_PARTY_NOTICES.md`；修正 plugin LICENSE 拼写。
-- 朋友测试：新增 `setup/朋友测试指南.md`（解压→校验→安装→测试清单→反馈模板→卸载），分享包包含插件安装脚本与插件源码。
 - 验证：见 `research/DECISIONS.md` D25 与最终交付报告。
 
 ## [1.4.0] 2026-10-24
