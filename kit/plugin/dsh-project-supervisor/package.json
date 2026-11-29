@@ -50,5 +50,13 @@
     "@deepseek-ai/dsh": {
       "optional": true
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Midnight-1991/dsh-project-supervisor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Midnight-1991/dsh-project-supervisor/issues"
+  },
+  "homepage": "https://github.com/Midnight-1991/dsh-project-supervisor#readme"
 }
