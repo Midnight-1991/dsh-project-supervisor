@@ -2,6 +2,46 @@
 
 格式：`## [版本] 日期` + 变更分类。版本号与同目录 `VERSION` 一致（源工作区为 `setup/VERSION`）。
 
+## [2.2.0] 2026-12-11
+
+### 版本推进
+
+- 套件 **2.1.0 → 2.2.0**、插件 **1.1.0 → 1.2.0**（快捷动作 4 组整合 + 开工口令自动安装）。
+
+### 变更
+
+- **快捷动作整合（A）**：7 个平铺动作改为 4 组——开工（复制开工口令，唯一主按钮）、安装 / 迁移、交接与状态、验收；仍保留 7 个复制按钮与每个按钮的「说明」disclosure；摘要改为「4 组 · 7 个动作」。
+- **开工自动安装**：点击「复制开工口令」时按需探测 `.dsh/supervisor-kit.json`；未安装则调用 host 新路由 `POST /plugins/dsh-project-supervisor/install`，由插件旁受信 kit 执行 `install-supervisor.mjs <cwd> --with-research --with-setup`（无 `--force`），成功后复制开工口令。无本地 kit 源/安装失败/超时回退复制一键安装口令；目标已有非主管 `AGENTS.md` 时复制合并指引（`AGENTS.supervisor.md`），不复制开工口令。
+- **host 安全边界**：install 路由同源 POST、cwd 必须在 home 内、固定安装器与参数、`shell:false`、120s 超时、每流 16KB 上限；插件由「四路由只读」变为「五路由，install 是唯一受控写」。
+- **测试**：smoke 4 组 / 7 按钮 / 7 disclosure / 1 primary / 224 keys；host-smoke 新增 install 路由正负例与三种 kit 布局解析（53→66 checks）；compat 的「host 无 child_process」断言改为「仅允许受控 spawn（shell:false）」。
+
+### 验证
+
+- 源工作区 `sync-kit --check` **60/60**；`verify-facts --offline` **13/0/0**；`supervisor-verify --fast` **11/0/1**（SKIP 为 --fast 跳过全量 selftest）；`selftest` **24/0**。
+- 插件：`smoke` **224 keys ×2**（4 组 / 7 动作 / 7 说明 / 1 主按钮）、`host-smoke` **66 checks**（新增 install 正负例与三种 kit 布局）、`compat-check` **34/0**、`rc5-smoke` **13/0**。
+- 真实安装联调（临时 home 工作区）：首次 POST 返回 `{ok:true,installed:true,version:"2.2.0"}`，写入 `AGENTS.md`/技能/`setup/`/`.dsh/supervisor-kit.json`；二次返回 `alreadyInstalled:true`；目标已有普通 `AGENTS.md` 时返回 `needsMerge:true` 且原文件不变、生成 `AGENTS.supervisor.md`。
+
+## [2.1.0] 2026-12-11
+
+### 版本推进
+
+- 套件 **2.0.2 → 2.1.0**、插件 **1.0.2 → 1.1.0**（DSH 0.2.2-rc.5 子智能体语义迁移与门禁修复；无新增配置字段）。
+
+### 变更
+
+- **规则/文档**：`spawn_teammate`/`context="fresh"` 全部改为 `subagent`/`subagent_fork`；`team_task_*` 加 Team 模式门控（仅在根会话「启用智能体团队协作」后可用，否则 `plan.md`+`LEDGER.md`）；claim/complete/reassign 带 `expected_revision`；`interrupt_agent` 默认不可用；`maxMembers` 改为 `subagent.maxActiveSubagents`/`maxDepth`；模型协作与 Team 模式并存；入口改为「子智能体 → 任务板」。
+- **插件**：team-board 读取 `subagent/catalog` v3 与 `team/mode`，成员/待投递不再结构性为 0；release 清 ownerName；重复 `queued` 去重；新增 `teamUnassigned`；`dsh.client.inject` 补 `ui-layout`/`ui-sidebar`；文案与 README 同步 rc.5。
+- **门禁**：`verify-facts` 改查 `@deepseek-ai/dsh-agent-team` 常量并新增规则面回归；`team-permissions` 标注仅 0.2.2-rc.1 适用，rc.5 `status`/`selftest` 返回不适用/SKIP；密钥扫描排除测试夹具已知误报。
+- **安装说明**：删除 `agent-team.maxMembers` 启动失败配置，改 `subagent.maxDepth/maxActiveSubagents`；模板/名册/账本同步新上限与工具名。
+- **快捷动作路径**：`installCmd`/`doctorCmd`/`verifyCmd` 的 `{cwd}` 与目标路径加引号（含空格的路径可用）；「安装到其他工作区」帮助改为同机口径，跨机器指向「一键安装口令」；`安装说明`/`一键安装口令` 同步引号；smoke 新增路径与帮助断言。
+
+### 验证
+
+- 源工作区 `sync-kit --check` **60/60**；`verify-facts --offline` **PASS 13 / WARN 0 / FAIL 0**；`supervisor-verify --fast` **PASS 11 / FAIL 0 / SKIP 1**（SKIP 为 --fast 跳过全量 selftest）；`setup/selftest.sh` **PASS 24 / FAIL 0**。
+- 插件：`smoke` **215 keys ×2**、`host-smoke` **53 checks**（含 `subagent/catalog` v3 → 成员、`team/mode` true/false、release 清 owner、重复 `queued` 只计一次）、`compat-check` **34/0**、`rc5-smoke` **13 checks / exit 0**、`node --check` 通过。
+- 真实 rc.5 lead 日志（6 条 `subagent/catalog`、0 条 `team/member`）：team-board 返回 **6 个成员**、`teamMode=null`、tasks=0；成员不再结构性为 0。
+- 预算：AGENTS **12889B**（≤13000）、SKILL **37988B**（≤38000）。`git diff --check` 干净。
+
 ## [2.0.2] 2026-11-29
 
 ### 版本推进

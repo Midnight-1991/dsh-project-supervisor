@@ -23,7 +23,7 @@
 #   .dsh/skills/project-supervisor/           → setup/skill/
 #       · SKILL.md 转换 metadata.workspace → "*"（技能元数据指向任意工作区）
 #       · templates/ 逐字节复制（plan / task-brief / ledger / review-gate / wake-brief / auto-work-queue / handoff 七个模板）
-#       · scripts/ 逐字节复制（peek-mailbox.mjs：只读查看排队中的 Team 消息）
+#       · scripts/ 逐字节复制（peek-mailbox.mjs：用户排队消息（agent/inbox/spliced）为主，Team 消息为历史兼容）
 #       · --check 逐文件比对，并检测 kit 中多余文件（正常同步会删除）
 #   .dsh/skills/improving-prompts/          → setup/skill-improving-prompts/
 #       · SKILL.md 逐字节复制（技能本体，无工作区元数据）

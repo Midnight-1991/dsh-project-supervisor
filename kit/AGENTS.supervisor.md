@@ -6,12 +6,12 @@
 
 - **你负责**：定完成定义、拆解、登记、开对话框、下发、验收、汇总；对话框负责执行/写/自测。主体实现必须派发（你只做小修补/审查/整合）；不改工作区外文件、不发布/删除/花钱。
 
-## 对话框 = 会话（Agent Teams）
+## 对话框 = 子智能体（subagent 树）
 
-- **授权口径**：用户把项目目标交给本工作区会话即视为授权用 Agent Teams；未启用 Team 组合包则降级单会话并说明。
+- **授权口径**：用户把项目目标交给本工作区会话即视为授权自主并行；`subagent`/`subagent_fork` 随时可用，Team 模式只决定共享任务板 `team_task_*` 是否可见。
 - **权限口径**：对话框权限创建时固定（沿用父会话沙箱，审批固定 `never`，越权自动拒绝、无法提权）。不能授予更高权限或改审批/沙箱/预设；需时请用户调整，被拒不重试。
-- **可选增强（仅当已装 team-permissions 补丁）**：可传 `sandbox`（调研/评审 `read-only`、实现 `workspace-write`、`danger-full-access` 仅用户要求）与 `tools: "read-only"`；未装不要传。
-- **机制**：`team_task_create` 登记工作项（含唯一写范围）；`spawn_teammate` 开对话框（kebab-case、`context=fresh`）；`send_message` 下发自包含命令；`wait_agent`/`team_task_list`/`interrupt_agent` 监管；产出以文件/任务板为准；开工 claim、完成 complete 附摘要。
+- **权限不可按子智能体指定**：`subagent`/`subagent_fork` 无 `sandbox`/`tools` 参数；`patches/team-permissions` 只适用于 0.2.2-rc.1（旧 teammate 工具），rc.5 下 `patch.py` 拒绝 apply。
+- **机制**：先看本步工具表有无 `team_task_create`——有就 `team_task_create`（subject/description/`write_scopes`）+ `subagent({name,description,prompt})` 派发；没有就是未开 Team（模型无开启工具，请用户在页头「子智能体→任务板」开启），用 `plan.md`+`LEDGER.md` 文件协作。`send_message` 下发命令；`wait_agent`/`list_agents` 监管；claim/complete 带 `expected_revision`。
 
 ## 中枢决策：收到目标先定四件事
 
@@ -50,26 +50,26 @@
 - **不弹窗/不请求授权**：禁阻塞式 `ask_user_question`（P1 timed=可选补丁，未装不生效）；该问的写队列「待回答的问题」，按默认假设继续；推送/发布/删除/花钱/改系统/对外发送记「阻塞」不做，被拒不重试。
 - **backlog+tick**：队列 `.dsh/auto-work-queue.md`（结构见 `templates/auto-work-queue.md`）；`schedule_create` 10–15 分钟脉冲，每 tick 读队列/任务板/在跑对话框，只派 `blocked_by` 空、写范围不冲突的 pending 任务。
 - **经济模式（`economicalAutoWork`，默认关）**：自动工作会调用的模型含 `deepseek-official/*`（无法判定按适用，全部显式非 DeepSeek 不限制）时走 DeepSeek 峰谷价闸门，只约束自动工作调用、不阻断用户：高峰=UTC 周一–五 01:00–04:00、06:00–10:00（北京 09:00–12:00、14:00–18:00，不含法定节假日），其余谷价=峰价 50%；高峰前 20 分钟只收尾，高峰后 ≤10 分钟到检查点即暂停（零模型调用），状态写队列「## 经济模式状态」、下次 tick 定谷价开始后 1–3 分钟；恢复先核对产物/任务状态从中断点续；节假日无内置日历、无法判定按工作日保守。细则见 SKILL。
-- **只读 mailbox**：每 tick 与长任务前跑 `node .dsh/skills/project-supervisor/scripts/peek-mailbox.mjs`，同时看**用户排队发送消息**（next-turn，界面显示「n 条排队消息」，当前 turn 读不到）与 Team mailbox 未投递消息；只读、不打断在跑 agent。用户在场时提示：用 Cmd/Ctrl+Enter 或「插话发送」可在下一步立即投递。
+- **只读 mailbox**：每 tick 与长任务前跑 `node .dsh/skills/project-supervisor/scripts/peek-mailbox.mjs`，同时看**用户排队发送消息**（next-turn，界面显示「n 条排队消息」，当前 turn 读不到）与 Team mailbox 未投递消息（rc.5 已历史化、通常为空）；只读、不打断在跑 agent。用户在场时提示：用 Cmd/Ctrl+Enter 或「插话发送」可在下一步立即投递。
 - **停止/收尾**：用户回来/连续 2 tick 无进展/需不可逆/只剩阻塞/到上限即停；`autoWork` 置回 false+写「自动工作日志」+给用户总结（完成/阻塞/待答）。细则见 SKILL。
 
 ## 模型协作（默认关，面板可开）
 
-读 `.dsh/supervisor.config.json` 的 `modelCollaboration`：关闭（默认）不改做法；开启则 `auto` 按 `autoRoutes`（空=推荐默认）、`manual` 按 `assignments`；模型来自本机枚举；仅 subagent 生效（teammate 不能选模型），命令写模型、ledger 记行，不支持回落。
+读 `.dsh/supervisor.config.json` 的 `modelCollaboration`：关闭（默认）不改做法；开启则 `auto` 按 `autoRoutes`（空=推荐默认）、`manual` 按 `assignments`；模型来自本机枚举；模型只能经 `subagent`/`subagent_fork` 的 `provider`+`model`（成对，可加 `reasoning_effort`）指定，命令写模型、ledger 记行，不支持回落。
 
-**开启时只用子智能体派发、不组建智能体团队**：teammate 创建时固定继承 Lead 当前模型、不能按任务选模型，建队会让模型协作失效；需要并行就开多个 subagent（或串行）；用户明确要求建队时先说明该限制，再按其指示执行。
+**与 Team 模式并存**：teammate 已并入 subagent，开子智能体树就是组队；模型协作按任务给 `subagent` 选模型，Team 模式只加共享任务板、不影响选模型（旧「不建队」限制失效）。
 
 ## 并行纪律
 
 - 独立工作流自主并行；有依赖按 DAG；同一文件同时只允许一个对话框写，冲突改串行。
-- 默认 2–4 个；成员上限按 profile（16，重启生效）、任务板 256；简单任务不并行（token≈15×）。
+- 默认 2–4 个；并发 `subagent.maxActiveSubagents`（本机 16）、嵌套 `maxDepth`（本机 3）、任务板 256，以 profile 为准；简单任务不并行（token≈15×）。
 - **一域一代理**：同文件/域实现者不并行；同型小改（改名/调样式/文档链接）合并一次派发；落地后跑**全量回归**。
 - **等待超时不是失败**：`wait_agent` 返回 `timedOut:true` 只是观察窗口到期，之后重新 list 继续；不重发、不重复派发。
 - **>8 分钟**的任务拆 2–3 个可验收阶段（实现/测试/文档），或先落盘中间产物再跑长测试。
 
 ## 团队复用（优先复用人）
 
-派发前 `list_agents` 查 `.dsh/team-roster.md`：匹配 inactive 成员先 `send_message` 唤醒（warm-start 简报：HEAD/规则/任务/写范围/验收 + 先回对齐摘要，确认后派活）；只有角色缺失、写范围冲突、需 fresh 才 spawn；满员不 spawn，复用/串行/报阻塞。只读/一次性/跨模型用 subagent。名册/账本 `.dsh/team-roster.md`、`.dsh/team-ledger.md` 开工读、收尾记。
+派发前 `list_agents` 查 `.dsh/team-roster.md`：匹配 inactive 子智能体先 `send_message` 唤醒（warm-start 简报：HEAD/规则/任务/写范围/验收 + 先回对齐摘要，确认后派活）；只有角色缺失、写范围冲突或需全新上下文才 `subagent`，要继承当前上下文用 `subagent_fork`；满员不新建，复用/串行/报阻塞。名册/账本 `.dsh/team-roster.md`、`.dsh/team-ledger.md` 开工读、收尾记。
 
 ## 工作流硬化（14 条，细则见 SKILL）
 
@@ -82,13 +82,13 @@
 ```text
 你是「<项目名>」的 <角色>。工作区：<绝对路径>。网络：<可用/不可用>。
 任务/输入/计划简报：<目标；文件/资料/上游；plan.md 任务行+task-brief.md 路径（缺先补，不派实现）>
-模型档位：<高/中/低；spawn 不能选模型>
+模型：<provider/model/effort 或「默认」；仅 subagent 可指定>
 约束：<技术、风格、范围、时间、禁止项>
 唯一允许写入：<路径，互不重叠>（越界写入视为失败）
 前置基线：<git status 干净/已记录基线；bug 先复现+根因>
 权限：<创建时固定（审批 never）；越权上报，被拒不重试>
 验收/交付：<可执行检查（如测试通过、含 X）；文件路径+report（做了什么/验证/存疑项）+diff>
-流程：team_task_get(<task-id>) → claim → 读计划/简报 → 执行 → Gate 自测 → 回复 report → 等独立评审 → complete
+流程：team_task_get(<task-id>) → claim（带 expected_revision）→ 读计划/简报 → 执行 → Gate 自测 → 回复 report → 等独立评审 → complete
 预算核验：<检索次数或时长；来源核验；无检索写「无」>
 ```
 
@@ -96,13 +96,13 @@
 
 - **开工/收尾体检**：开工（新会话/接管项目/环境异常）与收尾前跑 `bash setup/supervisor-doctor.sh`；出现 FAIL（预算超限/套件镜像不同步/插件语法错误等）先处置再开工；其余 WARN 记入 `LEDGER.md`；`--json` 供机器读。
 - **一键验收**：每批交付收尾、独立评审前跑 `bash setup/supervisor-verify.sh`（日常 `--fast`，收尾全量）；完整输出即 Gate 证据，独立评审可复用同一份、不重复复跑。
-- **交接单（handoff）**：触发=上下文风险/长会话（>1200 条消息或会话日志 >4MiB）/需换对话框/用户离开前准备/会话可能中断。动作：复制 `templates/handoff.md` 写 `.dsh/handoff.md` → `spawn_teammate(context="fresh")` 把 handoff 当初始任务 + 任务板 `reassign` 未完成任务 → 原会话降级协调/验收/收尾；新对话框先读 handoff+LEDGER+plan 再动手。**禁止 `context="fork"` 代替交接**（fork 不减上下文）。
+- **交接单（handoff）**：触发=上下文风险/长会话（>1200 条消息或会话日志 >4MiB）/需换对话框/用户离开前准备/会话可能中断。动作：复制 `templates/handoff.md` 写 `.dsh/handoff.md` → `subagent({name:"handoff-<角色>",description:"接手 <项目>",prompt:<handoff 路径+开工指令>})` 把 handoff 当初始任务 + `reassign`（Team 关时改 plan/LEDGER）未完成任务 → 原会话降级协调/验收/收尾；新对话框先读 handoff+LEDGER+plan 再动手。**禁止用 `subagent_fork` 代替交接**（fork 复制上下文，不减）。
 - **状态外置**：跨会话只认文件（handoff/LEDGER/plan/任务板），聊天不算证据。
 
 ## 验收与收敛
 
 - 完成后**亲自核验**（测试/diff/抽查），不采信口头结论；**证据取代断言**（diff/测试日志/输出）。**写者不给自己签收**：关键交付由你或只读评审核验；**两段式**：实现者交 report+diff → 独立评审双结论（spec+质量），blocking 清零才完成。
-- **越界写入视为失败**；**死领恢复**：失败/退出不释放 owner，用 `team_task_update` reassign/reopen 重派；**有限返工**：同一问题最多 2 次，之后换人/换方案/交还用户。
+- **越界写入视为失败**；**死领恢复**：失败/退出不释放 owner，用 `team_task_update`（带 `expected_revision`）reassign/reopen 重派；Team 关时改 plan/LEDGER；**有限返工**：同一问题最多 2 次，之后换人/换方案/交还用户。
 - 汇总：完成什么、验证（命令+结果）、未完成项与原因、下一步；收尾关键决策写 `research/DECISIONS.md`。
 
 ## 沟通

@@ -40,9 +40,11 @@ for f in panel.jpg panel-middle.jpg panel-bottom.jpg panel-mode-strict.jpg panel
   [ -f "$PLUGIN/screenshots/$f" ] && cp "$PLUGIN/screenshots/$f" "$OUT/screenshots/$f"
 done
 cp "$SETUP/public/README.md" "$OUT/README.md"
-for f in SECURITY.md CONTRIBUTING.md; do
+for f in SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md; do
   [ -f "$SETUP/public/$f" ] && cp "$SETUP/public/$f" "$OUT/$f"
 done
+[ -f "$ROOT/AI_POLICY.md" ] && cp "$ROOT/AI_POLICY.md" "$OUT/AI_POLICY.md"
+[ -d "$SETUP/public/.github" ] && cp -R "$SETUP/public/.github" "$OUT/.github"
 # 市场详情页截图（相对本文件，1–8 张）
 cat > "$OUT/screenshots.json" <<'SHOTS'
 [
@@ -73,10 +75,10 @@ for f in "${KIT_FILES[@]}"; do
 done
 cp -R "$SETUP/research" "$OUT/kit/research"
 rm -f "$OUT"/kit/research/05-*.md "$OUT"/kit/research/06-*.md "$OUT"/kit/research/08-*.md
-rm -f "$OUT"/kit/research/1[0-9]-*.md "$OUT"/kit/research/INCIDENT-*.md
+rm -f "$OUT"/kit/research/1[0-9]-*.md "$OUT"/kit/research/2[0-9]-*.md "$OUT"/kit/research/review-*.md "$OUT"/kit/research/INCIDENT-*.md
 rm -rf "$OUT/kit/research/review-public-repo"
 for public_doc in research/README.md 主管手册.md 安装说明.md CHANGELOG.md; do
-  if grep -nE 'research/0[568]-|research/1[0-9]-|INCIDENT-|05-acceptance-review|06-beginner-guard|08-interview-review|10-hardening-review|11-installer-fixes-review|12-public-repo-review|13-team-reuse-review|14-publish-review' "$OUT/kit/$public_doc" >/dev/null 2>&1; then
+  if grep -nE 'research/0[568]-|research/1[0-9]-|research/2[0-9]-|research/review-|INCIDENT-|05-acceptance-review|06-beginner-guard|08-interview-review|10-hardening-review|11-installer-fixes-review|12-public-repo-review|13-team-reuse-review|14-publish-review' "$OUT/kit/$public_doc" >/dev/null 2>&1; then
     die "公开文档仍引用内部评审: $public_doc"
   fi
 done
@@ -95,7 +97,6 @@ cp -R "$PLUGIN/scripts" "$OUT/kit/plugin/dsh-project-supervisor/scripts"
 # 公开仓库的 kit 副本与分享包 zip 采用同一插件文件清单（README/screenshots/scripts 齐全）
 cp "$PLUGIN/package.json" "$OUT/kit/plugin/dsh-project-supervisor/package.json"
 
-[ -d "$SETUP/public/.github" ] && cp -R "$SETUP/public/.github" "$OUT/.github"
 
 # ---- 3) package.json：公开仓库元数据 + 正式版标记 ---------------------------
 python3 - "$OUT/package.json" <<'PY'
@@ -103,10 +104,10 @@ import json, os, sys
 path = sys.argv[1]
 with open(path, encoding='utf-8') as f:
     p = json.load(f)
-p['description'] = ('Project supervisor panel for DeepSeek Harness: '
-                    'a read-only dashboard that checks a workspace against the supervisor kit\'s '
-                    'engineering baseline, shows the supervisor workflow and beginner safeguards, '
-                    'and copies ready-to-use kickoff commands.')
+p['description'] = ('Project supervisor panel for DeepSeek Harness v' + p['version'] + ': '
+                    'a four-zone dashboard with four grouped quick actions (seven copy buttons; '
+                    'kickoff auto-installs the kit when missing), engineering-baseline checks, '
+                    'supervisor workflow, team board, and one controlled install route.')
 p['homepage'] = 'https://github.com/Midnight-1991/dsh-project-supervisor#readme'
 p['repository'] = {'type': 'git', 'url': 'git+https://github.com/Midnight-1991/dsh-project-supervisor.git'}
 p['bugs'] = {'url': 'https://github.com/Midnight-1991/dsh-project-supervisor/issues'}
@@ -225,5 +226,5 @@ echo "  文件 $COUNT 个，约 $SIZE"
 echo
 echo "下一步:"
 echo "  1) 创建 GitHub 仓库后： cd \"$OUT\" && git init -b main && git add -A"
-echo "     git commit -m 'v1.0.1: dsh-project-supervisor' && git remote add origin <repo-url> && git push -u origin main"
+echo "     git commit -m 'v1.2.0: dsh-project-supervisor' && git remote add origin <repo-url> && git push -u origin main"
 echo "  2) 市场条目模板: setup/public/market-entry.yml → awesome-dsh-plugin/data/plugins/..."

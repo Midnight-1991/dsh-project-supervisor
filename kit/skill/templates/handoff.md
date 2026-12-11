@@ -1,6 +1,6 @@
 # 交接单（handoff）
 
-> 用途：上下文有风险 / 需换对话框继续 / 用户离开 / 会话可能中断时，复制本模板为项目根 `.dsh/handoff.md`，**如实填满每一节**；再把本文件路径当初始任务交给新对话框（`spawn_teammate(context="fresh")`）。
+> 用途：上下文有风险 / 需换对话框继续 / 用户离开 / 会话可能中断时，复制本模板为项目根 `.dsh/handoff.md`，**如实填满每一节**；再把本文件路径当初始任务交给新对话框（`subagent({name:"handoff-<角色>",description:"接手项目",prompt:<本文件路径+开工指令>})`；要继承上下文才用 `subagent_fork`）。
 > 原则：跨会话只认文件（handoff / LEDGER / plan / 任务板），聊天与记忆不算证据；「已完成」必须带验收命令与输出，不写「应该没问题」。
 
 ## 1) 背景与目标（必填）
@@ -17,7 +17,7 @@
 ## 3) 当前状态（必填）
 - HEAD：`<sha>`（`git log -1 --oneline`）；基线是否干净：
 - 工作树改动（`git status --porcelain` 摘要）：
-- 任务板：进行中 `<task-id…>` / 待办 `<…>` / 已完成 `<…>`（以 `team_task_list` 为准）
+- 任务板：进行中 `<task-id…>` / 待办 `<…>` / 已完成 `<…>`（Team 模式以 `team_task_list` 为准，未开以 plan/LEDGER 为准）
 - 在跑或失联的对话框（`list_agents`）：
 - 会话风险证据：消息条数 / 会话日志大小（MiB）/ 体检 WARN/FAIL（`supervisor-doctor.sh`）：
 
@@ -44,23 +44,23 @@
 - 预算：<token / 时长 / 检索次数；AGENTS.md ≤13000B、SKILL.md ≤38000B>
 - 禁止：git commit/push、删除、发布、花钱、改 `<路径>`；不碰工作区外文件
 
-## 9) 接手对话框开工指令（复制进 `spawn_teammate` 的 prompt）
+## 9) 接手对话框开工指令（复制进 `subagent` 的 prompt）
 ```text
 你是「<项目名>」的 <角色>。工作区：<绝对路径>。网络：<可用/不可用>。
-任务：接手 <task-id 范围>；先读 `.dsh/handoff.md` + `<LEDGER 路径>` + `<plan.md 路径>`，再 `team_task_list` 对齐，先回 ≤120 字「目标/当前状态/下一步」摘要，经 Lead 确认后再动手。
+任务：接手 <task-id 范围>；先读 `.dsh/handoff.md` + `<LEDGER 路径>` + `<plan.md 路径>`，再 `team_task_list`（Team 关则对齐 plan/LEDGER），先回 ≤120 字「目标/当前状态/下一步」摘要，经 Lead 确认后再动手。
 唯一允许写入：<路径>（越界写入视为失败）
-验收/交付：<可执行检查 + 命令>；report 含命令与输出；完成后 team_task_update complete
+验收/交付：<可执行检查 + 命令>；report 含命令与输出；完成后 `team_task_update`（带 expected_revision）complete
 禁止：git commit/push、改 <写范围外路径>、编造脚本未实现的行为；被拒操作不重试
 ```
 
 ## 10) 交接后自检（新对话框执行）
 - [ ] 已读 handoff / LEDGER / plan 并复述目标与下一步，与 Lead 对齐
 - [ ] `bash setup/supervisor-doctor.sh` 无 FAIL（WARN 记录）
-- [ ] 未完成任务已 `team_task_update` reassign 到自己；旧会话已降级为协调/验收
+- [ ] 未完成任务已 `team_task_update`（带 expected_revision）reassign 到自己（Team 关时 plan/LEDGER 交接段已更新）；旧会话已降级为协调/验收
 - [ ] 同一文件只有我一个写者（一域一代理）
 
 ## 反模式（交接时不要做）
-- 用 `context="fork"` 代替交接（fork 不减上下文，等于把风险复制一份）。
+- 用 `subagent_fork` 代替交接（fork 复制上下文，等于把风险复制一份）。
 - 口头/聊天交接、只发一句「继续做」；没写文件等于没交接。
 - 交接不 reassign → 任务变「死领」；旧会话继续写同一文件 → 写范围冲突。
 - 只看「上下文占用百分比」判断风险，不看消息条数 / 会话日志大小 / 体检结果。

@@ -18,7 +18,7 @@
   const PACKAGE_ID = 'dsh-project-supervisor';
   const NS = 'projectSupervisor';
   const PANEL_ID = 'supervisor';
-  const VERSION = '1.0.2';
+  const VERSION = '1.2.0';
   const STYLE_ID = 'dsh-project-supervisor/style';
 
   loader.load({
@@ -42,22 +42,22 @@
         switchBoardHint: '点行尾「说明」展开该开关的完整指引；开关写入 .dsh/supervisor.config.json。',
         beginnerShort: '默认开；开工前读配置决定是否引导，安全底线始终保留。',
         autoWorkShort: '默认关；开启后主管按排队任务继续推进，危险动作只写清单。',
-        collabShort: '默认关；开启后按任务类型给 subagent 选模型；只派子智能体、不组建智能体团队。',
+        collabShort: '默认关；开启后按任务类型给 subagent 选模型；Team 只加共享任务板，不影响选模型。',
         polishShort: '默认开；开启时主管先把每条指令工程化再执行。',
         interviewShort: '默认开；只在「提出新项目」那轮追问需求，够用就停。',
         zoneRuntimeTitle: '运行状态',
-        zoneRuntimeHint: '并行对话框在会话页头「智能体团队」里查看；下方只读展示成员、任务与待投递消息。',
+        zoneRuntimeHint: '并行子智能体在会话页头「子智能体」查看；团队协作开启后，同面板下方显示共享任务。',
         zoneChecksTitle: '规则自检',
         zoneWorkSummary: '2 张设置卡',
         zoneRuntimeSummary: '成员 {members} · 任务 {tasks} · 待投递 {pending}',
         zoneRuntimeDegraded: '团队看板暂不可用',
         zoneChecksSummary: '{ready} / 9 项就绪',
-        zoneActionsSummary: '7 个快捷动作',
+        zoneActionsSummary: '4 组 · 7 个动作',
         zoneGuideSummary: '主管四步流程',
         zoneExpand: '展开',
         zoneCollapse: '收起',
         currentProject: '当前项目',
-        versionTag: '主管插件 v1.0.2',
+        versionTag: '主管插件 v1.2.0',
         modeCardTitle: '主管工作模式',
         modeHint: '决定主管亲自做还是派给对话框；只影响之后的任务，进行中的任务不中断。',
         modeEfficiency: '效率优先',
@@ -89,7 +89,7 @@
         ecoAutoWorkLocalSaved: '更经济的自动化设置已存浏览器（重启 DSH 后请重新设置）',
         ecoAutoWorkNeedsAutoWork: '请先开启「自动工作」再启用此项',
         teamCardTitle: '团队与任务',
-        teamCardHint: '只读：从 lead 会话日志解析 Agent Teams 成员、任务板（取最新 revision）与待投递消息；DSH 0.2.2-rc.5 起 team/member 与 message/queued 是历史字段（成员由子代理目录提供、新消息走 Agent inbox），成员/待投递可能为「—」或 0，任务板不受影响；随顶部「刷新」按钮一起更新。',
+        teamCardHint: '只读：从 lead 会话日志解析团队数据——成员来自 subagent/catalog（team/member 是历史字段），任务板取最新 revision，待投递来自历史 team/message/queued − delivered（rc.5 新消息走 Agent inbox）；Team 模式未开启时待投递显示「—」；随顶部「刷新」按钮一起更新。',
         teamMembers: '成员',
         teamTasks: '任务',
         teamPending: '待投递',
@@ -98,6 +98,7 @@
 
         teamDegraded: '团队看板暂不可用：host 半侧未重启或会话日志缺失；任务板以会话文件为准。',
         teamLead: '主管',
+        teamUnassigned: '未指派',
         teamScopes: '写范围',
         teamStatusPending: '待开始',
         teamStatusInProgress: '进行中',
@@ -127,10 +128,10 @@
           + '- 未完成 + 下一步：<按顺序列 1-3 条>\n'
           + '- 阻塞与风险：<需要用户拍板 / 不可逆动作 / 写范围冲突>\n'
           + '- 接手开工指令：先读 {cwd}/.dsh/handoff.md、LEDGER.md、plan.md，再按任务板继续；不要重新做已验收部分。\n',
-        doctorCmd: 'bash {cwd}/setup/supervisor-doctor.sh',
-        verifyCmd: 'bash {cwd}/setup/supervisor-verify.sh --fast',
+        doctorCmd: 'bash "{cwd}/setup/supervisor-doctor.sh"',
+        verifyCmd: 'bash "{cwd}/setup/supervisor-verify.sh" --fast',
         collabTitle: '模型协作',
-        collabHint: '开启后主管按任务类型给 subagent 选模型，只影响之后的派发；此时只用子智能体派发、不组建智能体团队（teammate 创建时继承 Lead 模型、不能按任务选模型，建队会让模型协作失效），需要并行就开多个子智能体。',
+        collabHint: '开启后主管按任务类型给 subagent 选模型，只影响之后的派发；Team 模式只增加共享任务板与团队任务工具，不影响按任务选模型——需要并行就开多个子智能体，开不开 Team 都能选模型。',
         collabOn: '开',
         collabOff: '关',
         collabAria: '模型协作开关',
@@ -153,7 +154,7 @@
         collabAutoRoutesAria: '自动模式的路由表',
         collabAutoRoutesHint: '自动模式按这张表派发；「推荐默认」= 按任务强弱自动挑。模型列表来自本机 LLM 路由。',
         collabAutoDefault: '推荐默认',
-        collabNote: '原因：团队对话框（teammate）不能按任务选模型——创建时继承 Lead 当前模型，会让模型协作失效。开启模型协作后请只用 subagent 派发，需要并行就开多个子智能体。',
+        collabNote: '原因：subagent 支持 provider/model/reasoning_effort，可按任务指定模型；Team 只提供共享任务板与团队任务工具，不会覆盖模型选择。开启模型协作后按任务设定模型即可。',
         projectTitle: '选择项目',
         refresh: '刷新',
         refreshing: '刷新中…',
@@ -242,17 +243,31 @@
         copyInstallDone: '已复制安装命令',
         copyBootstrap: '复制一键安装口令（新工作区）',
         copyBootstrapDone: '已复制一键安装口令',
+        actionGroupKickoff: '开工',
+        actionGroupInstall: '安装 / 迁移',
+        actionGroupHandoff: '交接与状态',
+        actionGroupVerify: '验收',
+        kickoffInstalling: '正在安装主管套件…',
+        kickoffInstalled: '主管套件已安装，开工口令已复制',
+        kickoffFallback: '自动安装失败，已复制一键安装口令',
+        kickoffMergePrompt:
+          '当前工作区的 AGENTS.md 已有自己的规则，主管套件没有覆盖它。安装器已把主管规则写到 {cwd}/AGENTS.supervisor.md；请把它并入 AGENTS.md，不要删除原有内容：\n'
+          + '1) 先读 {cwd}/AGENTS.supervisor.md，并保留 {cwd}/AGENTS.md 的现有段落；\n'
+          + '2) 把主管规则并入 AGENTS.md（可追加一节「## 项目主管作业规则（本工作区）」）；\n'
+          + '3) 冲突处并列写清哪条优先，不要静默覆盖；\n'
+          + '4) 不要 git commit/push；改完在回复里贴出 AGENTS.md 的改动摘要。',
+        kickoffMergeDone: '已复制 AGENTS.md 合并指引',
         quickHelpShow: '说明',
         quickHelpHide: '收起',
         quickHelpAria: '展开说明：',
         quickKickoffWhy: '作用：把一段标准开工口令放进剪贴板，粘贴给主管即可。口令含目标占位、完成定义/分解/并行/验收要求，并附上规则文件路径（AGENTS.md、SKILL.md、主管手册），主管开工先读。',
-        quickInstallWhy: '作用：复制一条命令，把主管规则、技能、手册和调研资料安装到另一个工作区。对方解压分享包后运行即可；换电脑、给朋友用都靠它。',
+        quickInstallWhy: '作用：复制一条本机命令，用当前工作区的 setup/ 把主管规则、技能、手册和调研资料装到另一个工作区（需当前工作区有 setup/，即安装时带 --with-setup）。跨机器/给朋友用请改用上面的「一键安装口令」；Windows 用 `node setup\\install-supervisor.mjs`。',
         quickBootstrapWhy: '作用：复制一段「一键安装口令」。粘贴到任意新工作区的新会话，agent 会自己从 GitHub 下载套件并装进当前工作区、逐项验收；装完再新建会话让常驻规则生效。',
         copyFallbackTitle: '手动复制',
         copyFallbackHint: '浏览器拒绝了自动复制，下面是文本（已全选），按 Ctrl/⌘+C 复制即可。',
         copyFallbackClose: '关闭',
         footerRules: '规则载体：AGENTS.md（常驻）+ .dsh/skills/project-supervisor/SKILL.md（详细流程）。',
-        footerReadonly: '本面板基本只读；写操作仅限五个开关、派发模式与模型协作（写 .dsh/supervisor.config.json）。',
+        footerReadonly: '本面板基本只读；写操作仅限五个开关、派发模式、模型协作（写 .dsh/supervisor.config.json）与未安装时点开工的一次性套件安装。',
 
 
         kickoff:
@@ -270,7 +285,7 @@
           + '2) 验收并逐项告诉我：AGENTS.md 是否以「# 项目主管作业规则（本工作区）」开头；.dsh/skills/project-supervisor/SKILL.md 与 templates/ 五个模板；主管手册.md；research/README.md 与 research/DECISIONS.md；setup/ 下 sync-kit.sh、selftest.sh、verify-facts.sh；.dsh/supervisor-kit.json 的版本号与 withResearch/withSetup。\n'
           + '3) 装完提醒我在同一目录「新建会话」让常驻规则生效；本会话先按 AGENTS.md 规则继续。\n'
           + '4) 失败就原样贴出错误与退出码，不要擅自删文件重试。',
-        installCmd: 'bash {cwd}/setup/install-supervisor.sh /path/to/workspace --with-research --with-setup',
+        installCmd: 'bash "{cwd}/setup/install-supervisor.sh" "/path/to/workspace" --with-research --with-setup',
         noCwd: '<工作区路径>',
       };
 
@@ -284,22 +299,22 @@
         switchBoardHint: 'Use the Details button at each row end to expand its full guide; switches are saved to .dsh/supervisor.config.json.',
         beginnerShort: 'On by default; read at kickoff to decide whether to guide; safety bottom lines always stay on.',
         autoWorkShort: 'Off by default; when on, the supervisor keeps pushing queued tasks and only lists dangerous actions.',
-        collabShort: 'Off by default; when on, picks a model per task for subagents and dispatches only to subagents — no Agent Teams.',
+        collabShort: 'Off by default; when on, picks a model per task for subagents; Team mode only adds a shared task board and never changes model selection.',
         polishShort: 'On by default; engineers every instruction before executing.',
         interviewShort: 'On by default; asks about requirements only for new projects and stops when enough.',
         zoneRuntimeTitle: 'Runtime',
-        zoneRuntimeHint: 'Parallel dialogues live under Agent Team in the session header; the card below lists members, tasks and pending messages (read-only).',
+        zoneRuntimeHint: 'Parallel subagents live under Subagents in the session header; once team collaboration is on, shared tasks appear in the same panel below.',
         zoneChecksTitle: 'Baseline checks',
         zoneWorkSummary: '2 settings cards',
         zoneRuntimeSummary: 'Members {members} · Tasks {tasks} · Pending {pending}',
         zoneRuntimeDegraded: 'Team board unavailable',
         zoneChecksSummary: '{ready} / 9 ready',
-        zoneActionsSummary: '7 quick actions',
+        zoneActionsSummary: '4 groups · 7 actions',
         zoneGuideSummary: '4-step supervisor flow',
         zoneExpand: 'Expand',
         zoneCollapse: 'Collapse',
         currentProject: 'Project',
-        versionTag: 'Supervisor plugin v1.0.2',
+        versionTag: 'Supervisor plugin v1.2.0',
         modeCardTitle: 'Supervisor mode',
         modeHint: 'Choose whether the supervisor writes itself or dispatches every write to a dialog; applies to new tasks only.',
         modeEfficiency: 'Efficiency first',
@@ -331,7 +346,7 @@
         ecoAutoWorkLocalSaved: 'More economical automation saved in browser (re-set after a DSH restart)',
         ecoAutoWorkNeedsAutoWork: 'Turn on \"Auto work\" first',
         teamCardTitle: 'Team & tasks',
-        teamCardHint: 'Read-only: members, task board (latest revision) and pending messages parsed from the Lead session log. Since DSH 0.2.2-rc.5, team/member and message/queued are historical fields (members come from the subagent catalog, new sends use the Agent inbox); members/pending may show "—" or 0, and the task board is unaffected. Updated together with the top Refresh button.',
+        teamCardHint: 'Read-only: parses team data from the Lead session log — members come from subagent/catalog (team/member is a historical field), the task board keeps the latest revision, and pending messages are the historical team/message/queued minus delivered (rc.5 sends via the Agent inbox); when Team mode is off, pending shows "—". Updated together with the top Refresh button.',
         teamMembers: 'Members',
         teamTasks: 'Tasks',
         teamPending: 'Pending',
@@ -340,6 +355,7 @@
 
         teamDegraded: 'Team board unavailable: the host half was not reloaded or the session log is missing; the session file stays authoritative.',
         teamLead: 'lead',
+        teamUnassigned: 'Unassigned',
         teamScopes: 'scopes',
         teamStatusPending: 'pending',
         teamStatusInProgress: 'in progress',
@@ -369,10 +385,10 @@
           + '- Remaining + next steps: <1-3 ordered items>\n'
           + '- Blockers & risks: <needs user decision / irreversible action / write-scope conflict>\n'
           + '- Kickoff instruction: read {cwd}/.dsh/handoff.md, LEDGER.md and plan.md first, then continue from the task board; do not redo accepted work.\n',
-        doctorCmd: 'bash {cwd}/setup/supervisor-doctor.sh',
-        verifyCmd: 'bash {cwd}/setup/supervisor-verify.sh --fast',
+        doctorCmd: 'bash "{cwd}/setup/supervisor-doctor.sh"',
+        verifyCmd: 'bash "{cwd}/setup/supervisor-verify.sh" --fast',
         collabTitle: 'Model collaboration',
-        collabHint: 'When on, the supervisor picks a model per task type for subagents; only affects later dispatches. Dispatch only to subagents, no Agent Teams — teammates inherit the lead model and cannot be assigned per-task models, so an Agent Team would negate model collaboration.',
+        collabHint: 'When on, the supervisor picks a model per task type for subagents; only affects later dispatches. Team mode only adds a shared task board plus the team task tools and never affects per-task model selection — spawn multiple subagents when you need parallelism; model selection works with or without Team mode.',
         collabOn: 'On',
         collabOff: 'Off',
         collabAria: 'Model collaboration switch',
@@ -395,7 +411,7 @@
         collabAutoRoutesAria: 'Auto-mode routing table',
         collabAutoRoutesHint: 'Auto mode dispatches by this table; "Recommended default" picks by task difficulty. Models come from this machine\'s LLM routes.',
         collabAutoDefault: 'Recommended default',
-        collabNote: 'Why: teammates inherit the lead model when created and cannot be assigned per-task models, which breaks model collaboration. With model collaboration on, dispatch only to subagents; spawn multiple subagents when you need parallelism.',
+        collabNote: 'Why: subagent supports provider/model/reasoning_effort, so a model can be chosen per task; Team mode only provides a shared task board and the team task tools, and never overrides that choice. Pick a model per task once model collaboration is on.',
         projectTitle: 'Choose project',
         refresh: 'Refresh',
         refreshing: 'Refreshing…',
@@ -484,17 +500,31 @@
         copyInstallDone: 'Install command copied',
         copyBootstrap: 'Copy one-paste install prompt (new workspace)',
         copyBootstrapDone: 'Install prompt copied',
+        actionGroupKickoff: 'Kickoff',
+        actionGroupInstall: 'Install / migrate',
+        actionGroupHandoff: 'Handoff & status',
+        actionGroupVerify: 'Verification',
+        kickoffInstalling: 'Installing the supervisor kit…',
+        kickoffInstalled: 'Supervisor kit installed; kickoff prompt copied',
+        kickoffFallback: 'Automatic install failed; one-paste install prompt copied',
+        kickoffMergePrompt:
+          'This workspace already has its own AGENTS.md, so the supervisor kit did not overwrite it. The installer wrote the supervisor rules to {cwd}/AGENTS.supervisor.md; merge them into AGENTS.md without deleting the current content:\n'
+          + '1) Read {cwd}/AGENTS.supervisor.md and keep the existing sections in {cwd}/AGENTS.md;\n'
+          + '2) Merge the supervisor rules into AGENTS.md (a "## Project supervisor rules (this workspace)" section is fine);\n'
+          + '3) Where the existing entries conflict, state which one wins instead of silently overwriting;\n'
+          + '4) Do not git commit/push; paste a summary of the AGENTS.md change in your reply.',
+        kickoffMergeDone: 'AGENTS.md merge guidance copied',
         quickHelpShow: 'Why',
         quickHelpHide: 'Hide',
         quickHelpAria: 'Expand explanation: ',
         quickKickoffWhy: 'What it does: puts a standard kickoff prompt on the clipboard. It includes the goal placeholder, done/decompose/parallel/verify requirements, and the rules file paths (AGENTS.md, SKILL.md, user guide) the supervisor reads first.',
-        quickInstallWhy: 'What it does: copies a command that installs the rules, skill, manual and research into another workspace. Run it from the unpacked kit to set up a new machine or share with a teammate.',
+        quickInstallWhy: 'What it does: copies a local command that installs the rules, skill, manual and research into another workspace from this workspace\'s setup/ (the current workspace needs setup/, i.e. installed with --with-setup). For another machine or a teammate, use the bootstrap prompt above; on Windows use node setup\\install-supervisor.mjs.',
         quickBootstrapWhy: 'What it does: copies a one-paste install prompt. Paste it into any new workspace session; the agent downloads the kit from GitHub, installs it into the current workspace and verifies it. Open a new session afterwards for the standing rules.',
         copyFallbackTitle: 'Copy manually',
         copyFallbackHint: 'The browser refused automatic copy. The text below is selected; press Ctrl/⌘+C to copy.',
         copyFallbackClose: 'Close',
         footerRules: 'Rules live in AGENTS.md (standing) + .dsh/skills/project-supervisor/SKILL.md (detailed flow).',
-        footerReadonly: 'Read-only except the five switches, dispatch mode and model collaboration (written to .dsh/supervisor.config.json).',
+        footerReadonly: 'Read-only except the five switches, dispatch mode, model collaboration (written to .dsh/supervisor.config.json) and the one-time kit install when kickoff detects a missing kit.',
 
 
         kickoff:
@@ -512,7 +542,7 @@
           + '2) Verify and report: AGENTS.md starts with "# 项目主管作业规则（本工作区）」"; .dsh/skills/project-supervisor/SKILL.md + five templates; 主管手册.md; research/README.md + research/DECISIONS.md; setup/ has sync-kit.sh, selftest.sh, verify-facts.sh; version + withResearch/withSetup in .dsh/supervisor-kit.json.\n'
           + '3) Remind me to open a NEW session in the same directory for the standing rules to load; continue this session per AGENTS.md.\n'
           + '4) On failure, paste the exact error and exit code; do not delete files and retry blindly.',
-        installCmd: 'bash {cwd}/setup/install-supervisor.sh /path/to/workspace --with-research --with-setup',
+        installCmd: 'bash "{cwd}/setup/install-supervisor.sh" "/path/to/workspace" --with-research --with-setup',
         noCwd: '<workspace path>',
       };
 
@@ -920,6 +950,10 @@
 }
 /* 按内容宽度（容器查询）收紧：侧栏固定后 1000–1199 视口内容宽约 656–856px，动作行改单列。 */
 @container psup (max-width: 859px) { .psup-actions-grid { grid-template-columns: minmax(0, 1fr); } }
+/* 快捷动作分组（A 布局）：4 组，每组标题 + 组内 2 列网格；窄容器沿用上面 859px 的单列规则。 */
+.psup-action-groups { display: flex; flex-direction: column; gap: 14px; }
+.psup-action-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.psup-action-group-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .2px; color: var(--dsw-alias-label-secondary, #646a73); }
 
 /* 使用说明（轻量，无重卡片）：与四个分区同级的标题 + 4 步 + 两行页脚 */
 .psup-guide { padding: 0 2px; }
@@ -1209,6 +1243,8 @@
         const [openHelp, setOpenHelp] = useState(null);
         // 自动复制失败时的兜底弹层文本（空串 = 不显示）。
         const [copyFallback, setCopyFallback] = useState('');
+        // 正在执行的长动作（目前只有 kickoff 自动安装）；空串 = 空闲。
+        const [busyAction, setBusyAction] = useState('');
         const [modes, setModes] = useState({ beginnerGuard: true, promptPolish: true, requirementInterview: true, autoWork: false, economicalAutoWork: false, dispatchMode: 'efficiency', host: true, loaded: false });
         const [modelCollab, setModelCollab] = useState(() => normalizeCollab(null));
         const [modelRoutes, setModelRoutes] = useState(() => []);
@@ -1368,6 +1404,72 @@
           }
         };
         const cwd = project ? project.cwd : '';
+
+        // 开工前自动安装：POST 只带 cwd，参数由 host 固定，前端不做命令行拼接。
+        const postInstall = async (targetCwd) => {
+          const response = await fetch('/plugins/dsh-project-supervisor/install', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ cwd: targetCwd }),
+          });
+          const contentType = response.headers.get('content-type') || '';
+          if (!contentType.includes('application/json')) {
+            return { ok: false, error: 'install-http-' + String(response.status) };
+          }
+          const data = await response.json();
+          if (!data || typeof data.ok !== 'boolean') return { ok: false, error: 'install-bad-response' };
+          return data;
+        };
+
+        // 套件是否已安装：只探测 marker，不新增自检项。missing = 未安装，其余一律未知。
+        const probeKit = async (sessionId) => {
+          if (!sessionId || typeof probe !== 'function') return 'unknown';
+          try {
+            const result = await probe(sessionId, '.dsh/supervisor-kit.json');
+            if (result && result.ok) return 'installed';
+            const code = result && result.error ? result.error.code : undefined;
+            if (code === 'workspace-file/not-found') return 'missing';
+            return 'unknown';
+          } catch (err) {
+            return 'unknown';
+          }
+        };
+
+        // 开工：未安装才自动安装；安装失败回退一键安装口令；需要合并时给合并指引。
+        // 每条分支只复制一次，仍走现有 copy()/兜底弹层。
+        const runKickoff = async () => {
+          if (busyAction === 'kickoff') return;
+          const kickoffText = () => fillCopy(t('kickoff'), cwd || t('noCwd'));
+          if (!cwd || !project || !project.sessionId) {
+            await copy(kickoffText(), 'copyKickoffDone');
+            return;
+          }
+          const kit = await probeKit(project.sessionId);
+          if (kit !== 'missing') {
+            await copy(kickoffText(), 'copyKickoffDone');
+            return;
+          }
+          setBusyAction('kickoff');
+          let result;
+          try {
+            result = await postInstall(cwd);
+          } catch (err) {
+            result = { ok: false, error: 'install-fetch-failed' };
+          }
+          setBusyAction('');
+          if (result && result.ok) {
+            setReloadToken((value) => value + 1);
+            if (result.needsMerge) {
+              await copy(fillCopy(t('kickoffMergePrompt'), cwd || t('noCwd')), 'kickoffMergeDone');
+              return;
+            }
+            // 用 copy 的 doneKey 直接出「已安装 + 已复制」toast，不再叠第二条。
+            await copy(kickoffText(), 'kickoffInstalled');
+            return;
+          }
+          await copy(t('bootstrap'), 'kickoffFallback');
+        };
 
         // Panel switches: read the persisted config (host endpoint) for both
         // toggles, then let the user flip them. Before the host half is
@@ -1731,7 +1833,7 @@
           for (const task of tasks.slice(0, 20)) {
             lines.push(
               '  - #' + task.id + ' [' + task.status + '] ' + task.subject +
-                ' | owner=' + (task.ownerName || 'lead') +
+                ' | owner=' + (task.ownerName || t('teamUnassigned')) +
                 ' | scopes=' + (task.writeScopes || []).length +
                 ' | blockedBy=' + ((task.blockedBy || []).join(',') || '-'),
             );
@@ -2032,49 +2134,76 @@
               )
             : null;
 
-        const actionItems = [
+        // 快捷动作按用途分 4 组：开工（唯一主按钮）/ 安装迁移 / 交接与状态 / 验收。
+        const kickoffBusy = busyAction === 'kickoff';
+        const actionGroups = [
           {
             id: 'kickoff',
-            label: t('copyKickoff'),
-            primary: true,
-            onClick: () => copy(fillCopy(t('kickoff'), cwd || t('noCwd')), 'copyKickoffDone'),
-            help: t('quickKickoffWhy'),
-          },
-          {
-            id: 'bootstrap',
-            label: t('copyBootstrap'),
-            onClick: () => copy(t('bootstrap'), 'copyBootstrapDone'),
-            help: t('quickBootstrapWhy'),
+            titleKey: 'actionGroupKickoff',
+            actions: [
+              {
+                id: 'kickoff',
+                label: kickoffBusy ? t('kickoffInstalling') : t('copyKickoff'),
+                primary: true,
+                disabled: kickoffBusy,
+                onClick: runKickoff,
+                help: t('quickKickoffWhy'),
+              },
+            ],
           },
           {
             id: 'install',
-            label: t('copyInstall'),
-            onClick: () => copy(fillCopy(t('installCmd'), cwd || t('noCwd')), 'copyInstallDone'),
-            help: t('quickInstallWhy'),
+            titleKey: 'actionGroupInstall',
+            actions: [
+              {
+                id: 'bootstrap',
+                label: t('copyBootstrap'),
+                onClick: () => copy(t('bootstrap'), 'copyBootstrapDone'),
+                help: t('quickBootstrapWhy'),
+              },
+              {
+                id: 'install',
+                label: t('copyInstall'),
+                onClick: () => copy(fillCopy(t('installCmd'), cwd || t('noCwd')), 'copyInstallDone'),
+                help: t('quickInstallWhy'),
+              },
+            ],
           },
           {
             id: 'handoff',
-            label: t('copyHandoff'),
-            onClick: () => copy(fillCopy(t('handoffTemplate'), cwd || t('noCwd')), 'copyHandoffDone'),
-            help: t('quickHandoffWhy'),
-          },
-          {
-            id: 'teamSnapshot',
-            label: t('copyTeamSnapshot'),
-            onClick: () => copy(buildTeamSnapshotText(), 'copyTeamSnapshotDone'),
-            help: t('quickTeamSnapshotWhy'),
-          },
-          {
-            id: 'doctor',
-            label: t('copyDoctor'),
-            onClick: () => copy(fillCopy(t('doctorCmd'), cwd || t('noCwd')), 'copyDoctorDone'),
-            help: t('quickDoctorWhy'),
+            titleKey: 'actionGroupHandoff',
+            actions: [
+              {
+                id: 'handoff',
+                label: t('copyHandoff'),
+                onClick: () => copy(fillCopy(t('handoffTemplate'), cwd || t('noCwd')), 'copyHandoffDone'),
+                help: t('quickHandoffWhy'),
+              },
+              {
+                id: 'teamSnapshot',
+                label: t('copyTeamSnapshot'),
+                onClick: () => copy(buildTeamSnapshotText(), 'copyTeamSnapshotDone'),
+                help: t('quickTeamSnapshotWhy'),
+              },
+            ],
           },
           {
             id: 'verify',
-            label: t('copyVerify'),
-            onClick: () => copy(fillCopy(t('verifyCmd'), cwd || t('noCwd')), 'copyVerifyDone'),
-            help: t('quickVerifyWhy'),
+            titleKey: 'actionGroupVerify',
+            actions: [
+              {
+                id: 'verify',
+                label: t('copyVerify'),
+                onClick: () => copy(fillCopy(t('verifyCmd'), cwd || t('noCwd')), 'copyVerifyDone'),
+                help: t('quickVerifyWhy'),
+              },
+              {
+                id: 'doctor',
+                label: t('copyDoctor'),
+                onClick: () => copy(fillCopy(t('doctorCmd'), cwd || t('noCwd')), 'copyDoctorDone'),
+                help: t('quickDoctorWhy'),
+              },
+            ],
           },
         ];
 
@@ -2083,12 +2212,11 @@
         const boardMembers = boardReady ? (board.data.members || []).length : 0;
         const boardTasks = boardReady ? (board.data.tasks || []).length : 0;
         const boardPending = boardReady ? ((board.data.messages && board.data.messages.pending) || 0) : 0;
-        // rc.5 writes no team/member events but stamps task snapshots with ownerName;
-        // tasks with only ownerId (rc.1) never trigger this gate.
-        const boardRc5Shape =
-          boardReady &&
-          (board.data.members || []).length === 0 &&
-          (board.data.tasks || []).some((task) => task && typeof task.ownerName === 'string' && task.ownerName);
+        // Pending messages are the historical queued−delivered mailbox; rc.5
+        // never writes them, so the count is only meaningful while Team mode is
+        // explicitly on. Members always render their real count (rc.5 sources
+        // them from subagent/catalog).
+        const pendingDash = boardReady && board.data.teamMode !== true;
         const fillTemplate = (template, values) =>
           String(template).replace(/\{(\w+)\}/g, (match, name) =>
             values && values[name] != null ? String(values[name]) : match,
@@ -2096,9 +2224,9 @@
         const workZoneSummary = t('zoneWorkSummary');
         const runtimeZoneSummary = boardReady
           ? fillTemplate(t('zoneRuntimeSummary'), {
-              members: boardRc5Shape ? '—' : boardMembers,
+              members: boardMembers,
               tasks: boardTasks,
-              pending: boardRc5Shape ? '—' : boardPending,
+              pending: pendingDash ? '—' : boardPending,
             })
           : t('zoneRuntimeDegraded');
         const checksZoneSummary = fillTemplate(t('zoneChecksSummary'), { ready: okCount });
@@ -2288,9 +2416,9 @@
                       h(
                         'div',
                         { key: 'stats', className: 'psup-counts' },
-                        h('span', { className: 'psup-count' }, t('teamMembers') + ' ' + (boardRc5Shape ? '—' : String((board.data.members || []).length))),
+                        h('span', { className: 'psup-count' }, t('teamMembers') + ' ' + String((board.data.members || []).length)),
                         h('span', { className: 'psup-count' }, t('teamTasks') + ' ' + String((board.data.tasks || []).length)),
-                        h('span', { className: 'psup-count' }, t('teamPending') + ' ' + (boardRc5Shape ? '—' : String((board.data.messages && board.data.messages.pending) || 0))),
+                        h('span', { className: 'psup-count' }, t('teamPending') + ' ' + (pendingDash ? '—' : String((board.data.messages && board.data.messages.pending) || 0))),
                       ),
                       (board.data.members || []).length > 0
                         ? h(
@@ -2318,7 +2446,7 @@
                                 h(
                                   'span',
                                   { className: 'psup-team-meta' },
-                                  (task.ownerName || t('teamLead')) +
+                                  (task.ownerName || t('teamUnassigned')) +
                                     ' · ' +
                                     t('teamScopes') +
                                     ' ' +
@@ -2394,51 +2522,63 @@
               { toggleable: true, summary: checksZoneSummary },
             ),
 
-            // ── 快捷动作：主动作突出（宽度随内容）+ 其余 6 个两列紧凑行 ──────
+            // ── 快捷动作：4 组（开工主按钮 / 安装迁移 / 交接与状态 / 验收）─────
             zone(
               'actions',
               'actionsTitle',
               'actionsHint',
               h(
                 'div',
-                { className: 'psup-actions-grid' },
-                actionItems.map((action) => {
-                  const open = openHelp === action.id;
-                  return h(
+                { className: 'psup-action-groups' },
+                actionGroups.map((group) =>
+                  h(
                     'div',
-                    {
-                      key: action.id,
-                      className:
-                        'psup-action-item' + (action.primary ? ' psup-action-primary' : '') + (open ? ' is-open' : ''),
-                    },
+                    { key: group.id, className: 'psup-action-group', 'data-action-group': group.id },
+                    h('p', { className: 'psup-action-group-title' }, t(group.titleKey)),
                     h(
                       'div',
-                      { className: 'psup-action-line' },
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'psup-btn' + (action.primary ? ' psup-btn-primary' : ''),
-                          onClick: action.onClick,
-                        },
-                        action.label,
-                      ),
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'psup-disclosure',
-                          'aria-expanded': open ? 'true' : 'false',
-                          'aria-label': t('quickHelpAria') + action.label,
-                          onClick: () => setOpenHelp(open ? null : action.id),
-                        },
-                        h('span', { className: 'psup-chevron', 'aria-hidden': 'true' }, '›'),
-                        h('span', null, open ? t('quickHelpHide') : t('quickHelpShow')),
-                      ),
+                      { className: 'psup-actions-grid' },
+                      group.actions.map((action) => {
+                        const open = openHelp === action.id;
+                        return h(
+                          'div',
+                          {
+                            key: action.id,
+                            className:
+                              'psup-action-item' + (action.primary ? ' psup-action-primary' : '') + (open ? ' is-open' : ''),
+                          },
+                          h(
+                            'div',
+                            { className: 'psup-action-line' },
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'psup-btn' + (action.primary ? ' psup-btn-primary' : ''),
+                                disabled: action.disabled ? true : undefined,
+                                onClick: action.onClick,
+                              },
+                              action.label,
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'psup-disclosure',
+                                'aria-expanded': open ? 'true' : 'false',
+                                'aria-label': t('quickHelpAria') + action.label,
+                                onClick: () => setOpenHelp(open ? null : action.id),
+                              },
+                              h('span', { className: 'psup-chevron', 'aria-hidden': 'true' }, '›'),
+                              h('span', null, open ? t('quickHelpHide') : t('quickHelpShow')),
+                            ),
+                          ),
+                          open ? h('p', { className: 'psup-help' }, action.help) : null,
+                        );
+                      }),
                     ),
-                    open ? h('p', { className: 'psup-help' }, action.help) : null,
-                  );
-                }),
+                  ),
+                ),
               ),
               { toggleable: true, summary: actionsZoneSummary },
             ),

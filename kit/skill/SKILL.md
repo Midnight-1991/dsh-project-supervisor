@@ -1,6 +1,6 @@
 ---
 name: project-supervisor
-description: "把当前会话变成项目主管（项目中枢）：拆解目标、登记共享任务板、用 Agent Teams 并行开多个对话框（独立会话）执行、验收产物并汇总。触发：「当项目主管」「组建团队」「开几个对话框并行做」「派发任务」「多线并行」。Use when the user wants a supervisor/orchestrator that splits work into parallel teammate sessions with disjoint write scopes and verifies deliverables."
+description: "把当前会话变成项目主管（项目中枢）：拆解目标、登记共享任务板、用子智能体（subagent）并行开多个对话框执行、验收产物并汇总。触发：「当项目主管」「组建团队」「开几个对话框并行做」「派发任务」「多线并行」。Use when the user wants a supervisor/orchestrator that splits work into parallel subagent sessions with disjoint write scopes and verifies deliverables."
 whenToUse: "调用场景：以项目主管/技术主管推进项目、拆多任务并行、开多个对话框分工并统一验收汇报。典型说法「你当主管」「建个团队并行做」「开 3 个对话框分别做 X/Y/Z」「拆成并行任务」。"
 user-invocable: true
 metadata:
@@ -24,9 +24,9 @@ metadata:
 ## 硬规则（每个项目都适用）
 
 1. **先定四件事**：完成定义、工作分解、依赖顺序、每个对话框的写范围（不重叠）。
-2. **任务板先行**：每项先 `team_task_create`，写清目标、输入、验收、`write_scopes`。
-3. **命令自包含**：对话框 fresh、不继承你的记忆；命令须带目标、输入、约束、验收、边界、交付路径。
-4. **自主并行**：工作流独立时直接开多个对话框，不先征求同意（授权口径：用户把项目目标交给本工作区会话即视为同意；未启用 Team 组合包则降级单会话）；有依赖用 `blocked_by` 串行。
+2. **任务板先行（仅 Team 模式）**：有 `team_task_create` 就每项先建任务（目标/验收/`write_scopes`）；没有就用 `plan.md`+`LEDGER.md`，不调 `team_task_*`（模型无开启工具）。
+3. **命令自包含**：对话框不继承你的记忆；命令须带目标、输入、约束、验收、边界、交付路径。
+4. **自主并行**：工作流独立时直接 `subagent` 开多个对话框，不先征求同意（授权口径：用户把项目目标交给本工作区会话即视为同意；Team 模式不影响并行）；有依赖用 `blocked_by` 串行。
 5. **亲自验收**：跑测试/构建、看 diff、抽查文件；不采信口头「已完成」。
 6. **写范围不重叠**：同一文件同时只允许一个对话框写；冲突就串行或重新切分。
 7. **失败重派**：给具体修正命令，不自己接管全部实现；同一问题两次失败再升级换方案。
@@ -40,24 +40,24 @@ metadata:
 - `enabled:false`（默认）：按「模型分级」建议，不强制跨模型。
 - `enabled:true, mode:"auto"`：按可编辑路由表 `autoRoutes` 选模型（空=规划/评审强、实现/调研/文档/测试快）；下拉来自本机 `/models` 动态枚举（失败回退两档）。
 - `enabled:true, mode:"manual"`：按 `assignments` 的 `provider/model` 派发；空串=DSH 默认。
-- 仅 `subagent` 支持指定模型（`provider`+`model` 成对，可加 `reasoning_effort`）；`spawn_teammate` 不能选模型，故**模型协作开启时只用 `subagent` 派发、不组建智能体团队**：teammate 继承 Lead 当前模型、不能按任务选模型，建队会让协作失效；需并行开多个 subagent 或串行；用户要求建队先说明限制再按其指示执行。
+- 模型只能经 `subagent`/`subagent_fork` 的 `provider`+`model`（成对，可加 `reasoning_effort`）指定；teammate 已并入 subagent，模型协作与 Team 模式并存，旧「不建队」限制失效。
 - 命令写「模型：provider/model/effort」；report/ledger 各记；不支持说明原因并回落。
 
 ## 团队复用与派发（优先唤醒，不新开）
 
-**目标**：「优先唤醒已有成员」而非每次新开：成员持久、唤醒继承旧上下文；名额有硬上限、roster 只增不减（无删除/重命名 API），按**角色**复用、不按任务 spawn。
+**目标**：「优先唤醒已有成员」而非每次新开：子智能体持久、唤醒继承旧上下文；名额有硬上限、roster 只增不减（无删除/重命名 API），按**角色**复用、不按任务新建。
 
-**派发顺序**：① `list_agents` + 对照 `.dsh/team-roster.md` 角色卡；② 匹配 inactive 成员 → `send_message` 唤醒，消息带 warm-start 简报（`templates/wake-brief.md`：HEAD/规则/任务/写范围/验收 + 先回 ≤120 字对齐摘要、确认后再动手）；③ 只有角色缺失、写范围冲突或须 fresh 才 `spawn_teammate`；④ 名额满不得 spawn（默认 16，以 profile 为准）：复用/串行/报阻塞；⑤ 复用仍守「写者不给自己签收」。
+**派发顺序**：① `list_agents` + 对照 `.dsh/team-roster.md` 角色卡；② 匹配 inactive 成员 → `send_message` 唤醒，消息带 warm-start 简报（`templates/wake-brief.md`：HEAD/规则/任务/写范围/验收 + 先回 ≤120 字对齐摘要、确认后再动手）；③ 角色缺失、写范围冲突或须全新上下文才 `subagent`；④ 满员不得新建（`maxActiveSubagents` 16、`maxDepth` 3）：复用/串行/报阻塞；⑤ 复用仍守「写者不给自己签收」。
 
 **角色卡**：名册固定席位（kit-engineer 套件/脚本/分发；patch-engineer DSH 补丁/插件 host；reviewer-accept、reviewer-beginner 独立评审；researcher-* 调研；其余补 ui-engineer/verifier/docs）。字段：职责边界、写范围、最近任务、唤醒前必读、健康检查句。
 
 **陈旧上下文**：同成员连续 3 次任务或规则大改后先重对齐（不直接派活）：读最新 AGENTS/SKILL，摘要留档账本。
 
-**teammate vs subagent**：多轮/共任务板/有写范围/需长期记忆 → teammate；只读/单文件/一次性 → subagent（不占名额、便宜）；跨模型 → subagent（teammate 不能选模型）；简单任务不并行（token≈15×）。
+**复用 vs 一次性 vs fork**：多轮/共任务板/需长期记忆 → 复用同一 subagent；只读/单文件/一次性 → 新开即弃；需继承上下文 → `subagent_fork`；简单任务不并行（token≈15×）。
 
 **度量**：每项目维护 `.dsh/team-ledger.md`：复用派发÷总派发、spawn 次数、对齐成本、一次通过率、死领率；收尾更新。禁止为指标硬复用——同一成员失败 2 次即换人/升级。
 
-**边界**：roster 无删除/重命名；失败成员占坑；复活成员上下文可能陈旧（简报+对齐摘要校准）。
+**边界**：失败成员占坑、复活者上下文可能陈旧（简报+对齐摘要校准）。
 
 ## 工作流硬化（14 条硬机制）
 
@@ -72,9 +72,9 @@ metadata:
 7. **调试 Iron Law**：**没找到根因，不许提修复方案**。四步：读全错误日志 → 最小复现（命令+环境版本）→ 查最近改动（diff/日志）→ 逐段埋点定位到文件+行，一句话写出根因再修；复现不了先补日志/缩范围；3 次修不好→质疑架构并升级；修后跑回归。
 8. **并行派发纪律**：**一域一代理**；**同一文件/域实现者不并行**；prompt 四要素 = 目标/输入/验收/边界（写范围+禁止项）；同一响应发起全部就绪任务；落地后跑**全量回归**并统一评审。`wait_agent` 的 `timedOut:true` 只是观察窗口到期：重 list 继续、不重发；>8 分钟任务拆 2–3 个可验收阶段。
 9. **小批量同型改动合并派发**：改名/调样式/文档链接/配置字段等机械改动跨文件时，合成一个任务、一个对话框、一次验收，只审一个 diff；不每文件开对话框。
-10. **技能/规则写作 TDD**：改 SKILL/AGENTS/模板前先写 2–3 个压力场景（期望行为+违规诱导），让 **fresh 对话框**只拿规则执行；观察漏项/误解→改规则→再测；红→改→绿才算完成，证据（场景→实际→判定）进 report/账本。
+10. **技能/规则写作 TDD**：改 SKILL/AGENTS/模板前先写 2–3 个压力场景（期望行为+违规诱导），让**新会话**只拿规则执行；观察漏项/误解→改规则→再测；红→改→绿才算完成，证据（场景→实际→判定）进 report/账本。
 11. **隔离基线**：每任务前确认 `git status` 干净（不干净先问清何为用户改动；做不到记基线进账本）；**单写者**（同文件/目录同时只一个对话框写）；每任务由主管 commit 一次（消息含 task id）；DSH 无 worktree，以单写者+干净基线+每任务 commit 替代。
-12. **模型分级**：brief 标建议档位——高（架构/跨模块/复杂调试/规则设计）、中（常规实现/文档/测试）、低（机械改动/格式）；**`spawn_teammate` 无 model/provider 参数**（由 DSH 配置决定），暂不能按任务选模型，用「拆分+验收强度+档位备注」补偿。
+12. **模型分级**：brief 标建议档位——高（架构/跨模块/复杂调试/规则设计）、中（常规实现/文档/测试）、低（机械改动/格式）；**`subagent` 可带 provider/model/effort**：模型协作开启时按任务选，未开启只记档位，用「拆分+验收强度」补偿。
 13. **收尾菜单**：项目结束固定四步：① 全量测试/构建（不只改动相关）② 环境检查（启动命令/依赖/密钥扫描/README 可照做）③ 给用户 **3 个选项**（交付/继续/归档，带推荐）④ 执行+清临时文件+决策写 `DECISIONS.md`+交接清单。
 14. **多平台适配**：① DSH Web/CLI 共用 `.dsh/supervisor.config.json`（CLI 无面板但规则同样生效）。② macOS（bash 3.2）：不用 `mapfile`/`${var,,}`，`sed -i ''`，路径加引号。③ Windows：`python`/`py`、`$env:DSH_HOME`、优先 `setup/install-supervisor.mjs`。④ 模板 `templates/` 与 SKILL 同目录，跨工作区安装须整目录复制。
 
@@ -184,7 +184,7 @@ metadata:
 | efficiency（默认） | 紧耦合跨文件改动、浏览器/测试迭代、≤10 分钟小修补 | 独立新文件、调研/评审、文档包、可独立验收模块、候选方案 | 日常 |
 | strict | 不写任何文件（含单文件小修、改一句话） | 所有文件写入；一个任务至少一个对话框 | 演示「主管只指挥」、高风险/需留痕项目 |
 
-**strict 流程**：① 读回模式 → ② 拆解/登记任务（含唯一写范围）→ ③ 每项开对话框、下发自包含命令 → ④ 等结果、读产物 → ⑤ 跑测试/构建/看 diff 验收 → ⑥ 集成提交 → ⑦ 汇报。自己不调用 Edit/Write。派不出（成员上限/Team 未启用）报阻塞请用户处理；**禁止**静默改回自己写。
+**strict 流程**：① 读回模式 → ② 拆解/登记任务（含唯一写范围）→ ③ 每项开对话框、下发自包含命令 → ④ 等结果、读产物 → ⑤ 跑测试/构建/看 diff 验收 → ⑥ 集成提交 → ⑦ 汇报。自己不调用 Edit/Write。派不出（`maxActiveSubagents` 满）报阻塞；**禁止**静默改回自己写。
 
 **反模式**：strict 下自己动手；efficiency 下包揽独立模块；不告知就切换模式。
 
@@ -192,7 +192,7 @@ metadata:
 
 **开关读回**：开工与每 tick 读 `.dsh/supervisor.config.json` 的 `autoWork`；`false`/缺省=常规行为不变；只有用户面板或明确要求才切换，你不自行改，只在收尾置回 `false`（保留其他配置）。
 
-**启动**：读队列 `.dsh/auto-work-queue.md`（缺失按 `templates/auto-work-queue.md` 创建）→ 读任务板 `team_task_list` 与在跑成员 `list_agents` → 只读脚本看未投递消息 → 定本轮时长/轮次上限后进 tick。
+**启动**：读队列 `.dsh/auto-work-queue.md`（缺失按 `templates/auto-work-queue.md` 创建）→ 读任务板 `team_task_list`（Team 关则跳）与 `list_agents` → 只读脚本看未投递消息 → 定本轮时长/轮次上限后进 tick。
 
 **tick 循环**（`schedule_create` 周期脉冲，建议 10–15 分钟，带轮次/时长上限，不用 busy-poll）：
 1. 读队列+任务板+`list_agents`；需要时 `wait_agent`。
@@ -205,11 +205,11 @@ metadata:
 **只读排队消息**：`node .dsh/skills/project-supervisor/scripts/peek-mailbox.mjs`（可加 `--json`，输出含 `pending user prompts`）只读、不打断在跑 agent，同时看两类：
 
 - **用户排队发送**（next-turn，界面「n 条排队消息」）：运行中发的消息默认排到**下一轮**，当前 turn 读不到；仅「插话发送/steer」（Cmd/Ctrl+Enter）在下一步边界注入（主管无法自行注入）；`--json` 的 `userPending` 即此类条数。
-- **Team mailbox 未投递**：`$DSH_HOME` 会话日志 `team/message/queued` − `delivered` 差集。
+- **Team 消息（历史字段）**：rc.5 起已历史化（新消息走 Agent inbox），差集恒 0；只看 `userPending`。
 
 **触发与处置**：每 tick 开工跑一次、长任务前再跑；脚本未装跳过。**`userPending > 0`**：不再开长任务/长等待，尽快收尾当前 turn 并给进展总结（下一轮自动读到）；无人值守不自行注入；用户在场提示可用「插话发送」。
 
-**经济模式（`economicalAutoWork`，默认关）**：自动工作会调用的模型含 `deepseek-official/*`（含 assignments/autoRoutes 与 teammate 继承，无法判定按适用；见 AGENTS）时走 DeepSeek 峰谷价闸门，只约束自动工作调用、不阻断用户。高峰=UTC 周一–五 01:00–04:00、06:00–10:00（北京 09:00–12:00、14:00–18:00，不含法定节假日），其余谷价=峰价 50%。高峰前 20 分钟只收尾；高峰后 ≤10 分钟到检查点即暂停（零调用），暂停前把仅在对话里的中间结论写盘、更新 LEDGER，状态写队列「## 经济模式状态」（字段见模板），`schedule_create` 下次 tick 定谷价开始后 1–3 分钟；恢复读状态+任务板+`list_agents`+queue，核对产物/任务状态（已完成不重派、不重复写）从中断点续、写 [恢复] 日志，状态缺失按 queue+Ledger 重建；节假日无内置日历、用户告知/队列备注优先，无法判定按工作日保守、不编造日期。
+**经济模式（`economicalAutoWork`，默认关）**：自动工作会调用的模型含 `deepseek-official/*`（含 assignments/autoRoutes 与 subagent 路由，无法判定按适用；见 AGENTS）时走 DeepSeek 峰谷价闸门，只约束自动工作调用、不阻断用户。高峰=UTC 周一–五 01:00–04:00、06:00–10:00（北京 09:00–12:00、14:00–18:00，不含法定节假日），其余谷价=峰价 50%。高峰前 20 分钟只收尾；高峰后 ≤10 分钟到检查点即暂停（零调用），暂停前把仅在对话里的中间结论写盘、更新 LEDGER，状态写队列「## 经济模式状态」（字段见模板），`schedule_create` 下次 tick 定谷价开始后 1–3 分钟；恢复读状态+任务板+`list_agents`+queue，核对产物/任务状态（已完成不重派、不重复写）从中断点续、写 [恢复] 日志，状态缺失按 queue+Ledger 重建；节假日无内置日历、用户告知/队列备注优先，无法判定按工作日保守、不编造日期。
 
 **停止与收尾（优先于经济模式暂停/恢复）**：任一即收尾——用户回来/新消息、连续 2 tick 无进展、需不可逆、队列只剩阻塞、到上限。收尾：停脉冲 → `autoWork` 置回 `false`（只改该字段）→ 写「自动工作日志」总结 → 给用户总结（完成/阻塞/待答/下一步）。
 
@@ -251,12 +251,12 @@ metadata:
 触发任一即交接：①上下文风险/长会话（>1200 条消息或会话日志 >4MiB）②需换对话框 ③用户离开前无人值守准备 ④会话可能中断。流程 5 步：
 
 1. 复制 `templates/handoff.md` 为 `.dsh/handoff.md` 并填满（目标/完成定义/状态/证据/未完成+命令/关键文件/阻塞/权限预算/开工指令）。
-2. `spawn_teammate(context="fresh", prompt=<handoff 路径 + 开工指令>)`，把 handoff 当初始任务。
-3. 未完成任务 `team_task_update` reassign 给新对话框（死领 reopen）。
+2. `subagent({name:"handoff-<角色>", description:"接手项目", prompt:<handoff 路径+开工指令>})`。
+3. 未完成任务 `team_task_update`（带 `expected_revision`）reassign（死领 reopen）。
 4. 原会话降级为协调/验收/收尾，不再写同一文件（一域一代理）。
 5. 新对话框先读 handoff+LEDGER+plan，复述目标/状态/下一步再动手。
 
-- **反模式**：`fork` 顶替交接、口头交接、交接不 reassign（死领）、只看占用% 不看消息条数与体检。
+- **反模式**：用 `subagent_fork` 顶替交接、口头交接、交接不 reassign（死领）、只看占用% 不看消息条数与体检。
 
 ## 流程
 
@@ -284,7 +284,7 @@ metadata:
 计划/简报：<plan.md 任务行 + task-brief.md + review-gate.md 路径（没有先补）>
 输入：<上游产出/资料/文件路径>
 要求：<结构、长度、格式、必须包含的检查>
-建议模型档位：<高/中/低；spawn 不支持选模型，仅记录>
+建议模型档位：<高/中/低；仅 subagent 可写 provider/model>
 禁止：<不要改哪些文件、不要编造等>
 前置基线：<git status 干净/已记录基线；bug 类先复现+根因一句话>
 验收：<命令或检查清单>
@@ -297,8 +297,8 @@ metadata:
 
 对每个就绪任务：
 
-1. `spawn_teammate(name=<kebab-case 职责名>, description=<一句话>, context="fresh", prompt=<完整任务书>)`。
-2. 任务书开头写：身份（你是「项目名」的<角色>）、工作区绝对路径、任务 id、第一步 `team_task_get` 再 `claim`。
+1. `subagent({name:<kebab-case 职责名>, description:<一句话>, prompt:<完整任务书>})`；要继承上下文改 `subagent_fork`。
+2. 任务书开头写：身份（你是「项目名」的<角色>）、工作区绝对路径、任务 id（未开 Team 用 plan 行号）、第一步 `team_task_get` 再 `claim`。
 3. 写清唯一允许写入路径、验收标准、完成后动作、回复摘要格式。
 4. 全部独立任务第一轮同时 spawn，不排队等。
 5. 先写计划/简报（第 1–2 条），命令带路径；一域一代理，同文件/域实现者不并行；同型小改合并派发。
@@ -307,9 +307,9 @@ metadata:
 
 - `wait_agent` 等变化，不用 busy-poll；醒来先 `team_task_list`/`list_agents` 看状态。
 - 抽查产物：文件是否存在、内容是否满足验收、是否越界写。
-- 偏航：`send_message` 发具体修正指令（引用文件路径与行号），必要时 `interrupt_agent` 后重派。
+- 偏航：`send_message` 发修正指令（引用路径与行号）后等结果；`interrupt_agent` 默认不可用，无效就 reopen 重派。
 - 对话框 inactive ≠ 任务完成；以任务板与文件为准。
-- 失败/退出/中断不释放任务 owner：用 `team_task_update`（reassign/reopen）收回再重派，否则「死领」。
+- 失败/退出/中断不释放任务 owner：用 `team_task_update`（带 `expected_revision`，reassign/reopen）收回再重派，否则「死领」。
 - 完成一个任务：按「隔离基线」commit 一次（消息含 task id），并往 `LEDGER.md` 记一行完成；裁决/阻塞/重派同样记账。
 
 ### 第六步：验收（不采信口头结论）
@@ -344,16 +344,16 @@ metadata:
 唯一允许写入：<路径>（越界写入视为失败）
 前置基线：<git status 干净/已记录基线；bug 类先复现+根因一句话再改>
 权限：<创建时固定（审批 never）；越权先停下上报，不得重试被拒操作>
-建议模型档位：<高/中/低；spawn 不支持选模型，仅记录>
+建议模型档位：<高/中/低；仅 subagent 可写 provider/model>
 验收/交付：<可执行检查；文件路径+report（做了什么/验证命令与输出/存疑项）>
-流程：team_task_get(<task-id>) → claim → 读计划/简报 → 执行 → 按 Gate 自测 → 回复 report → 等独立评审 → complete
+流程：team_task_get(<task-id>) → claim（带 expected_revision）→ 读计划/简报 → 执行 → 按 Gate 自测 → 回复 report → 等独立评审 → complete
 预算与核验：<检索次数或时长上限；来源核验（链接可访问/关键数字抽查/注明抓取日期）；无检索写「无」>
 ```
 
 ## 反模式（不要做）
 
 - **自己全干**：派发后又自己重写；你只做审查与整合。
-- **命令缺上下文**：对 fresh 对话框说「按之前说的做」→ 跑偏/空转。
+- **命令缺上下文**：对全新上下文对话框说「按之前说的做」→ 跑偏/空转。
 - **写范围重叠**：两个对话框同时改同一文件必冲突；开工前切分。
 - **口头验收**：看到「已完成」就收工，不跑测试/看 diff。
 - **等待空转**：反复轮询同一状态；应用 `wait_agent` 等变化。

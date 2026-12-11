@@ -7,7 +7,7 @@
 
 1. 本文件（按时间倒序看最近 10 行）
 2. `plan.md` 任务表状态
-3. `team_task_list` / 任务板状态
+3. `team_task_list` / 任务板状态（未开 Team 时跳过，看 plan 任务表）
 4. 最近 3 个 commit（`git log --oneline -3`）
 
 ## 事件表

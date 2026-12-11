@@ -1,6 +1,6 @@
-# dsh-project-supervisor（项目主管面板 · DSH 插件 v1.0.2 正式版）
+# dsh-project-supervisor（项目主管面板 · DSH 插件 v1.2.0）
 
-> **v1.0.2（正式版线）**：DSH 0.2.2-rc.5 兼容修复——team-board 优先读 rc.5 任务快照的 `ownerName`（缺字段时回退成员表/`lead`/null，rc.1 行为不变）；成员与待投递在 rc.5 是历史字段，面板明确标注且不再显示误导性的「成员 0」；peerDependencies 改为 `>=0.2.2-rc.1`；新增 rc.5 隔离启动 smoke（`scripts/rc5-smoke.mjs`）。此前补丁版在 v1.0.0 基础上新增「模型协作开启时只用 subagent 派发、不组建智能体团队」规则与面板提示（teammate 继承 Lead 模型、不能按任务选模型，建队会让模型协作失效）；功能范围同 v1.0.0——自动工作 P0/P1 + 队列消息只读 + 更经济的自动化（DeepSeek 谷价时段）+ 面板四分区 / 分区与行级折叠 + 模型协作。
+> **v1.2.0**：快捷动作按用途整合为 4 组（开工 / 安装迁移 / 交接与状态 / 验收；7 个复制按钮、1 个主按钮），并新增「复制开工口令」自动安装：检测到工作区无 `.dsh/supervisor-kit.json` 时由 host 受控执行套件安装器，成功后复制开工口令；无本地套件源、安装失败或需合并已有 `AGENTS.md` 时回退到一键安装口令或合并指引。此前的 rc.5 适配——team-board 采集口径重写：`team/mode` 决定 Team 是否开启（未开启时历史字段「待投递」显示「—」），成员来自 `subagent/catalog` v3（同 id 时旧日志的 `team/member` 优先），任务仍取最高 revision 且 release 后不再残留 owner，重复 `queued` 只计一次；`team/member` 与 `team/message/*` 降级为历史字段兼容。面板文案改为 rc.5 口径（入口「子智能体」、开关「启用智能体团队协作」、Team 只加共享任务板、不影响按任务选模型），`dsh.client.inject` 补齐 `ui-layout`/`ui-sidebar`。功能范围同 v1.0——自动工作 P0/P1 + 队列消息只读 + 更经济的自动化（DeepSeek 谷价时段）+ 面板四分区 / 分区与行级折叠 + 模型协作。
 
 把「项目主管」体系搬到 DeepSeek Harness 的 Web GUI 里：侧栏多一个 **主管** 入口，点开是一块面板（除「零基础保护」「提示词润色」「新项目需求追问」「自动工作」（行内还嵌一个「更经济的自动化」次级开关）「模型协作」五个开关、工作模式与模型协作模式选择外只读），用来确认当前工作区是否具备主管开工所需的工程底线，并给出主管工作流、零基础保护清单、「团队与任务」只读运行态卡与一键复制的开工/交接/验收口令。
 
@@ -12,17 +12,17 @@
 
 > 截图来自 2026-10-24 的 headless Chrome e2e（暗色主题、真实 DSH Web 页面，点击侧栏「主管」后截取）。
 
-> 规则本身仍在 `AGENTS.md` 和 `.dsh/skills/project-supervisor/SKILL.md`（文件载体）；本插件只负责看板与入口。仅有的写操作是五个开关（零基础保护、提示词润色、新项目需求追问、自动工作、模型协作，其中「自动工作」行内还有一个「更经济的自动化」次级开关）与工作模式/模型协作模式选择（写 `<工作区>/.dsh/supervisor.config.json`），不替代对话里的主管。
+> 规则本身仍在 `AGENTS.md` 和 `.dsh/skills/project-supervisor/SKILL.md`（文件载体）；本插件只负责看板与入口。仅有的写操作是五个开关（零基础保护、提示词润色、新项目需求追问、自动工作、模型协作，其中「自动工作」行内还有一个「更经济的自动化」次级开关）与工作模式/模型协作模式选择（写 `<工作区>/.dsh/supervisor.config.json`）；此外，点击「复制开工口令」时若工作区未安装套件，会调用 host 的受控 install 路由写入套件文件（安装器默认不覆盖已有文件、不加 `--force`）。不替代对话里的主管。
 
 ## 面板里有什么
 
-v1.0.2 的面板是单列滚动页（版式同 v1.0 系列）：顶部当前项目条 → 四个命名分区（工作方式 / 运行状态 / 规则自检 / 快捷动作）→ 使用说明。工作方式区固定两张**全宽卡**（主管工作模式 + 工作开关清单），不再用旧版卡片墙或两列配对，因此任何开关状态下都不会出现卡内大片空白；响应式改用容器查询按内容宽度收紧（模式选项 <720px 单列、模型路由 <560px 单列、自检清单 <560px 单列、动作网格 <860px 单列、四步说明 <860px 两列 / <560px 单列）。四个 `[data-zone]` 分区与使用说明各自带一个标题行折叠控件（右侧 chevron 按钮，支持键盘、`aria-expanded`/`aria-controls`）：**默认只展开「工作方式」与「快捷动作」**，运行状态 / 规则自检 / 使用说明收起为一行（标题 + 灰色摘要，如「成员 0 · 任务 0 · 待投递 0」「0 / 9 项就绪」「主管四步流程」），点标题行或右侧按钮即可展开；折叠偏好存 localStorage `psup.zone.<zone>`，与行级 `psup.collapsed.<field>` 互不影响。
+v1.2.0 的面板是单列滚动页（版式同 v1.0 系列）：顶部当前项目条 → 四个命名分区（工作方式 / 运行状态 / 规则自检 / 快捷动作）→ 使用说明。工作方式区固定两张**全宽卡**（主管工作模式 + 工作开关清单），不再用旧版卡片墙或两列配对，因此任何开关状态下都不会出现卡内大片空白；响应式改用容器查询按内容宽度收紧（模式选项 <720px 单列、模型路由 <560px 单列、自检清单 <560px 单列、动作网格 <860px 单列、四步说明 <860px 两列 / <560px 单列）。四个 `[data-zone]` 分区与使用说明各自带一个标题行折叠控件（右侧 chevron 按钮，支持键盘、`aria-expanded`/`aria-controls`）：**默认只展开「工作方式」与「快捷动作」**，运行状态 / 规则自检 / 使用说明收起为一行（标题 + 灰色摘要，如「成员 0 · 任务 0 · 待投递 —」「0 / 9 项就绪」「主管四步流程」），点标题行或右侧按钮即可展开；折叠偏好存 localStorage `psup.zone.<zone>`，与行级 `psup.collapsed.<field>` 互不影响。
 
 - **顶部当前项目条**：最近会话按工作区去重后的 chips（默认最近一个，可切换）、小号「刷新」幽灵按钮、当前路径（保留项目名的中间省略 mono、右对齐）。
 - **工作方式（两张全宽卡）**：①「主管工作模式」卡内效率优先 / 严格派发二选一（内容宽 <720px 时单列）；②「工作开关」清单卡：零基础保护、自动工作、模型协作、提示词润色、新项目需求追问 5 行，每行左侧名称 + 一句话说明、右侧开关，行尾「说明」按钮可展开该行的完整指引（零基础 6 条 / 润色 4 步 / 追问 4 条 / 自动工作说明 / 模型协作模式与 6 行路由表；模型协作开启时自动展开、关闭时收起）；「自动工作」行内还嵌一个缩进次级行「更经济的自动化」（小号开关 + 单行说明，`autoWork` 关闭时置灰不可点）。折叠偏好存 localStorage（`psup.collapsed.<field>`），默认全部收起。
 - **运行状态**：团队与任务只读卡（成员 / 任务 / 待投递计数，数值随顶部「刷新」一起更新，卡内不再放重复刷新按钮）。
 - **规则自检**：工程底线自检 `x / 9` 分数 + 进度条 + 9 项两列清单（状态点 + 名称），缺失项建议统一列在网格下方。
-- **快捷动作**：复制开工口令（主按钮，宽度随内容、右侧「说明」同框对齐）+ 其余 6 个紧凑动作（2 列网格，每个右侧「说明」可展开/折叠作用与使用时机）；复制失败时会弹出「手动复制」层（只读文本域、自动全选、一键关闭），不再只给死路 toast。
+- **快捷动作**：按用途分 4 组——开工（复制开工口令，唯一主按钮）、安装 / 迁移（一键安装口令 + 本机安装命令）、交接与状态（交接单模板 + 团队状态快照）、验收（一键验收 + 只体检）；组内 2 列紧凑排布，每个动作右侧「说明」可展开/折叠；未安装套件的项目点击开工会自动安装。复制失败时会弹出「手动复制」层（只读文本域、自动全选、一键关闭），不再只给死路 toast。
 - **使用说明**：主管四步流程（带分区标题，4 列紧凑）+ 两行页脚（规则载体 / 并行入口）。
 
 分区间距 20px、卡片圆角 12px、卡片内边距 16×18px（真实 e2e 微调后）。默认收起态整页高约 1194px（真实 e2e，1440×813），硬断言 ≤1250px，首屏仍完整可见 5 行开关且「运行状态」标题进入首屏。写操作仍只限五个开关与工作模式/模型协作选择，其余只读。各区块内容：
@@ -37,13 +37,13 @@ v1.0.2 的面板是单列滚动页（版式同 v1.0 系列）：顶部当前项�
 | 提示词润色 | 读需求 / 找缺口 / 补全为专业提示词 / 一行要点后立即执行，四步；行尾开关可关闭（关闭后直接按原话执行） |
 | 新项目需求追问 | 只在「提出新项目」那轮追问需求（谁用/解决什么/场景/平台/数据/验收），3–5 个给默认，够用就停；行尾开关可关闭 |
 | 当前项目条 | 从最近的会话里按工作区（cwd）去重，默认最近一个；可切换工作区，右侧路径保留末尾（项目名可见）的中间省略 |
-| 团队与任务 | 只读解析 lead 会话日志的 `team/member`、`team/task`（取最大 revision）与 `queued−delivered` 待投递消息：成员、任务状态徽标 + owner + subject + 写范围数、待投递预览；随顶部「刷新」一起重读，无数据时只显示一行空态提示 |
+| 团队与任务 | 只读解析 lead 会话日志：成员来自 `subagent/catalog` v3（`childId`/`name`/`label`，同 id 时旧日志的 `team/member` 优先）、任务取最大 revision（release 后清空 owner）、「待投递」来自历史 `team/message/queued − delivered`（rc.5 不再写入，Team 模式未开启时显示「—」）；成员、任务状态徽标 + owner + subject + 写范围数；随顶部「刷新」一起重读，无数据时只显示一行空态提示 |
 | 工程底线自检 | 9 项探测：`.git`、`README.md`、`.gitignore`、`DECISIONS.md`、`AGENTS.md`、`.env.example`、`research/`、`setup/`、`.dsh/skills`；缺失项建议列在网格下方，显示 `x / 9` 就绪 |
 | 主管怎么工作 | 给目标 → 拆解并行 → 验收产物 → 收尾留痕，页面底部四步紧凑说明，带分区标题 |
-| 快捷动作 | 7 个动作：复制开工口令、复制一键安装口令（新工作区）、复制「安装到其他工作区」命令、复制交接单模板、复制团队状态快照、复制环境体检口令、复制一键验收口令；除主按钮外 2 列紧凑排布，每个动作右侧「说明」可展开/折叠 |
+| 快捷动作 | 4 组 / 7 个动作：开工（复制开工口令，主按钮；未安装时自动安装）、安装 / 迁移（一键安装口令 + 本机安装命令）、交接与状态（交接单模板 + 团队状态快照）、验收（一键验收 + 只体检）；组内 2 列紧凑排布，每个动作右侧「说明」可展开/折叠 |
 | 折叠/展开 | 工作开关每行行尾「说明」按钮展开该行指引（默认收起，折叠选择存在浏览器 localStorage，下次打开面板沿用） |
 | 分区折叠 | 工作方式 / 运行状态 / 规则自检 / 快捷动作 / 使用说明各有标题行折叠按钮；默认只展开工作方式与快捷动作，其余显示一行摘要；偏好存 `psup.zone.<zone>` |
-| 页脚 | 两行：规则载体说明、并行对话框入口提示（会话页头「智能体团队」） |
+| 页脚 | 两行：规则载体说明、并行入口提示（会话页头「子智能体」→「任务板」，团队协作需用户开启） |
 
 （快捷动作的「说明」可展开，截图省略以控制分享包体积。）
 
@@ -111,7 +111,7 @@ node install-plugin.mjs --copy            # 强制复制（默认 Windows 用 ju
 | **严格派发**（`strict`） | 所有文件写入都交给对话框（哪怕改一句话）；主管只拆解、登记、写命令、评审、验收、集成，不亲自写文件 | 验证「主管只指挥」、高风险或需留痕项目 |
 
 - 状态写 `<cwd>/.dsh/supervisor.config.json` 的 `"dispatchMode"`；主管开工先读，切换只影响之后的新任务。
-- 严格模式更慢、token 更多；主管若因成员上限/Team 工具不可用派不出对话框，会停下说明阻塞，不会静默改回自己写。
+- 严格模式更慢、token 更多；并发上限由 profile 的 `subagent.maxActiveSubagents`（本机 16，整棵树共享）与 `maxDepth` 决定，Team 的共享任务工具需用户先在页头「子智能体→任务板」开启；派不出对话框时主管会停下说明阻塞，不会静默改回自己写。
 
 ## 自动工作（无人值守，默认关）
 
@@ -133,7 +133,7 @@ node install-plugin.mjs --copy            # 强制复制（默认 Windows 用 ju
 - **峰谷口径（北京时间）**：高峰 = 周一至周五 09:00–12:00、14:00–18:00（不含法定节假日）；其余时间（含周末/节假日）为谷价；高峰前 20 分钟只收尾，进入谷价后自动续跑。
 - **只约束自动工作**：仅限制自动工作调用的模型选择/时机，不影响用户手动使用；全部模型显式非 DeepSeek 时不限制。
 - **配置字段**：`economicalAutoWork`（boolean，默认 `false`）；POST 非布尔返回 `400 {"ok":false,"error":"invalid-economical-auto-work"}`，与 `autoWork` 局部更新互不影响。
-- **验证**：smoke 断言嵌套行结构（默认关、置灰、点击无副作用、展开体含完整峰谷口径）与 214 对中英 key；host-smoke 断言默认 false / POST true 持久化 / 非法 400；e2e 断言默认可见且 disabled → 开启自动工作后可切换并 toast → reload 保持 → 收尾恢复关，并新增 e2e 内部证据截图 `panel-eco-default.png`。
+- **验证**：smoke 断言嵌套行结构（默认关、置灰、点击无副作用、展开体含完整峰谷口径）与 224 对中英 key；host-smoke 断言默认 false / POST true 持久化 / 非法 400；e2e 断言默认可见且 disabled → 开启自动工作后可切换并 toast → reload 保持 → 收尾恢复关，并新增 e2e 内部证据截图 `panel-eco-default.png`。
 
 **队列文件**：`<工作区>/.dsh/auto-work-queue.md`，固定四个二级节：`## 排队任务` / `## 阻塞` / `## 待回答的问题` / `## 自动工作日志`；条目是以 `- ` 开头的行，占位 `- （空）` 不计入数量。模板随主管技能分发（`.dsh/skills/project-supervisor/templates/auto-work-queue.md`）。
 
@@ -141,11 +141,11 @@ node install-plugin.mjs --copy            # 强制复制（默认 Windows 用 ju
 
 > 改 host 半侧（`index.js`）后需**重启 `dsh web`** 才有新路由；重启前面板会提示「队列状态暂不可用」，开关本身仍先存浏览器 localStorage（`psup.autoWork:<cwd>`）并在 host 生效后写回工作区配置。
 
-## 团队与任务（只读卡，插件 1.0.2）
+## 团队与任务（只读卡，插件 1.2.0）
 
 「运行状态」区有一块**只读**卡片（默认即显示，无需开关，数据随顶部「刷新」按钮一起更新）：
 
-- **团队与任务**：读 lead 会话日志里的 Agent Teams 事件——成员按 id 去重（保留最后一次生命周期）、任务按 revision 取最新、待投递消息 = `team/message/queued` − `team/message/delivered`；预览截 120 字符、单数组最多 200 条。数据来自 `GET /plugins/dsh-project-supervisor/team-board?cwd=<abs>&session=<id>`（只读、同源、home 内路径、session 白名单；日志缺失/截断/无 zstd 都降级为空板 + warning，不抛错）。
+- **团队与任务**：读 lead 会话日志里的团队事件——成员 = `subagent/catalog` v3 ∪ 历史 `team/member`（同 id 以 member 为准，按 id 去重）、`team/mode` 决定 Team 是否开启（最后一条 wins；从未写过但有任务时按开启处理）、任务按 revision 取最新、待投递 = 历史 `team/message/queued` − `team/message/delivered`（Team 未开启时面板显示「—」）；预览截 120 字符、单数组最多 200 条。数据来自 `GET /plugins/dsh-project-supervisor/team-board?cwd=<abs>&session=<id>`（只读、同源、home 内路径、session 白名单；日志缺失/截断/无 zstd 都降级为空板 + warning，不抛错）。返回值含 `teamMode`（`true`/`false`/`null`）与每个成员的 `source`（`catalog`/`member`）。
 
 本插件不集成、不依赖外部上下文压缩组件：没有代理探测、没有第三方运行态轮询，只解析 DSH 自己的会话日志。
 
@@ -154,15 +154,17 @@ node install-plugin.mjs --copy            # 强制复制（默认 Windows 用 ju
 ## 依赖与兼容性
 
 - 需要 `dsh` 0.2.2-rc.1 或更新的 **Web** profile（rc.1 的客户端插件 `main` / `sidebar.panellist` slot、`workspaceFiles` remote 与 rc.5 的 client/bundle 契约均兼容）；peer 声明为 `>=0.2.2-rc.1`（semver 预发布语义下对 rc.1/rc.5 为 true，仍标 optional）。
-- host 半侧 `index.js` 只注册三个同源 endpoint：配置读写（GET/POST，七个配置字段：五个布尔开关含 autoWork 与次级 economicalAutoWork、dispatchMode、modelCollaboration 组）、自动工作队列只读状态（`/auto-work`）、团队看板（`/team-board`）——后两者 GET only、只读；无其他副作用，离线 smoke 可验证。
+- host 半侧 `index.js` 注册五个同源 endpoint：配置读写（GET/POST，七个配置字段：五个布尔开关含 autoWork 与次级 economicalAutoWork、dispatchMode、modelCollaboration 组）、模型路由只读（`/models`）、自动工作队列只读状态（`/auto-work`）、团队看板（`/team-board`）、受控安装（`POST /install`，仅开工自动安装用：同源、cwd 在 home 内、固定安装器与参数、`shell:false`、120s 超时、默认不加 `--force`）——模型路由 / 自动工作 / 团队看板三者 GET only、只读；install 是唯一会写套件文件的受控路由（POST），离线 host-smoke 可验证。
 - 数据来源为 `workspaceFiles` remote 的 `stat`：只判断文件/目录是否存在，**不读取内容**。
 - 没有 `workspaceFiles` 服务时面板会降级为静态内容（规则卡与快捷动作仍可用）。
 
 ## DSH 0.2.2-rc.5 兼容性
 
-- **主机 / client / bundle**：0.2.2-rc.5 仍接受 `dsh.client`（`platform`/`inject`/`immediately`）与 `cordis.patch.yml` 的 `insert` 结构；隔离 home 实测插件可加载、四条路由可用（见 `scripts/rc5-smoke.mjs`）。
-- **team-board owner**：rc.5 的 `TeamTaskSnapshot` 新增 `ownerName?: string`，且不再写 `team/member`。插件现在优先读 `task.ownerName`，缺失时按「成员表 → rootId=lead → null」回退；rc.1 无该字段，行为与此前一致。
-- **成员 / 待投递**：rc.5 中 `team/member` 与 `team/message/queued` 是历史字段（成员由 `subagentCatalog` 投影提供、新消息走 Agent inbox），面板会在卡片说明里标注，任务列表照常显示；识别到 rc.5 形状（无成员且任务快照带 `ownerName`）时，成员与待投递计数都显示「—」而不是误导性的 0。
+- **主机 / client / bundle**：0.2.2-rc.5 仍接受 `dsh.client`（`platform`/`inject`/`immediately`）与 `cordis.patch.yml` 的 `insert` 结构；隔离 home 实测插件可加载、五条路由可用（rc5-smoke 覆盖既有四条；install 由 host-smoke 覆盖）。
+- **成员来源**：rc.5 不再写 `team/member`，成员真相在 `subagent/catalog` v3（`{version:3, childId, name, mode, label}`）；插件把 catalog 条目投影为成员（`phase:'active'`、`source:'catalog'`），旧日志的 `team/member` 同 id 优先（`source:'member'`）。v0/v1/v2 无 `name`，直接跳过。成员计数始终是真实数量。
+- **Team 模式**：rc.5 默认关闭，只有用户能在根会话页头「子智能体→任务板」（模型与推理等级菜单「启用智能体团队协作」）开启；`team_task_*` 仅在开启后可见。插件只读日志，不改变该开关。
+- **任务 owner**：rc.5 的 `TeamTaskSnapshot` 带 `ownerName`（分配时冻结的 agent path），插件优先读它；release/delete 会同时剥掉 `ownerId`/`ownerName`，插件按「无 `ownerId` 即清空 `ownerName`」处理，只有字段整体缺省的旧格式才沿用上次值。无 owner 时面板显示「未指派」，不再伪装成主管。
+- **待投递**：rc.5 新消息走 Agent inbox，`team/message/*` 已历史化；面板只在 `teamMode === true` 时显示计数，否则显示「—」，不伪造数据。重复 `queued` id 只计一次。
 - **peer 语义**：`"@deepseek-ai/dsh": ">=0.2.2-rc.1"`，对 rc.1 与 rc.5 均成立（旧写法 `>=0.2.0-rc.2` 对任何 rc 版本都不生效）。
 - **安装**：rc.5 会自动移除已退役的 `dsh-experimental-agent-team-profile` 等 bundle；若 profile 里仍有旧的 agent-team patch 行，rc.5 只告警跳过，可手动删除（非插件代码）。
 
@@ -179,10 +181,10 @@ node scripts/rc5-smoke.mjs --nm <rc.5 node_modules 根>   # 未提供时打印 S
 - 快捷动作阐释：e2e 断言 7 个「说明」折叠开关默认收起、点开显示恰好 1 条阐释（含「作用」）、再点收起；
 - 工作开关行「说明」折叠（插件 1.0.0 起）：e2e 断言 5 行说明默认收起、展开零基础保护行后出现 6 条清单、`psup.collapsed.beginnerGuard` 写入 `0`、刷新页面仍保持展开、其余行保持收起；
 - 主管工作模式（插件 0.5.0）：e2e 断言选择器位于「工作方式」区首卡、默认「效率优先」选中、点击「严格派发」后 `aria-checked` 翻转、刷新页面仍保持严格派发，跑完自动恢复效率优先；
-- 面板 UI 结构收口（插件 1.0.0 起）：e2e 断言四个命名分区按序渲染、工作方式区恰好两张全宽卡（主管工作模式 + 工作开关）、5 行开关按「零基础保护 → 自动工作 → 模型协作 → 提示词润色 → 新项目需求追问」排列、首屏完整可见 5 行开关且「运行状态」区标题进入首屏、快捷动作主按钮唯一且不撑满；`scrollHeight` 从旧版基线 2957px（两卡全展开 1812px）降到默认收起态约 1194px（-60%，硬断言 ≤1250px）；零基础保护关闭 / 模型协作开启+手动两种状态；v1.0 系列公开截图为 `panel.jpg` / `panel-middle.jpg` / `panel-bottom.jpg` / `panel-mode-strict.jpg` / `panel-interview-off.jpg`（见 screenshots/），并断言工作方式区没有 >60px 的卡内空洞；每次截图前显式设置滚动位置（top / 45% / bottom / 运行状态区 / 动作区），避免不同状态截到同一屏；e2e 仍会先关闭 DSH 首次启动的「预览版说明 / 添加一个 API Key」引导弹窗、公开截图前临时隐藏 toast；离线 smoke 断言两卡结构、5 行开关、说明默认收起、展开 6 条清单、无重复 key，与 i18n key 的中英对齐（T27 后 214 对）；真实 e2e 复核后又修掉两处：项目条「刷新」按钮禁止换行（真实环境曾被挤成两行）、分区间距 22→20px + 开关行 padding 8→6px（`scrollHeight` 1851→1812，阈值仍硬断言 ≤1850），并把模型协作展开态截图改为只展开该行、折叠其它行后截图，证据可直接证明无卡内空洞；
-- 自动工作次级开关（插件 1.0.0 起）：smoke 断言「工作开关」第 2 行内嵌缩进次级行、小号开关默认 `aria-checked=false` 且 `disabled`（`autoWork` 关闭时不响应点击）、展开体渲染完整峰谷口径（09:00–12:00 / 周末/节假日）、POST/localStorage 回落（`psup.economicalAutoWork:<cwd>`）源码契约，i18n 计数 214 × zh/en 且无重复键；host-smoke 51 checks（默认 false、POST true 持久化且不重置其它字段、非法 'yes'/1/null → `invalid-economical-auto-work`、局部更新保留）；e2e 断言默认态次级行可见但 disabled → 开启自动工作后解除置灰并可切上（独立 toast「更经济」）→ 刷新后保持 → 收尾恢复关，新增 e2e 内部证据截图 `panel-eco-default.png`；默认态 `scrollHeight` 硬断言仍 ≤1250px（离线 harness 实测 1190px、首屏 5 行开关 bottom≈764px、「运行状态」标题 top≈799px，计入次级行后仍有首屏余量）；
-- 分区级折叠（插件 1.0.0 起）：smoke 断言 5 个分区折叠按钮、默认 `aria-expanded`（工作方式/快捷动作展开、运行状态/规则自检/使用说明收起）、`aria-controls`/body id 对应、收起时一行摘要（团队看板降级或成员/任务/待投递计数、`x / 9 项就绪`、`7 个快捷动作`、主管四步流程）、localStorage `psup.zone.<zone>` 落盘与重渲染恢复；e2e 断言默认态收起/展开、摘要文本、点击标题行展开后团队卡与自检清单可见、刷新后分区选择保持、全展开与恢复默认靠 `panel-zones-default.png` / `panel-zones-expanded.png` 两张 e2e 内部证据截图取证；默认态 `scrollHeight` 硬断言 ≤1250px（真实 e2e 实测 1194px，首屏 5 行开关 bottom≈768px、「运行状态」标题 top≈804px；离线 harness 预估 1190px/bottom 764px/top 799px）；i18n 计数 214 × zh/en；
-- host 半侧 `scripts/host-smoke.mjs` 50 项离线断言全 PASS（配置字段默认值/写入读回/单字段局部更新、`economicalAutoWork` 次级开关默认值与非法值 400、auto-work 队列计数与占位符/上限/截断、team-board 成员与任务 revision 去重/待投递差集/缺失降级、非法输入 400/405/403）；
+- 面板 UI 结构收口（插件 1.0.0 起）：e2e 断言四个命名分区按序渲染、工作方式区恰好两张全宽卡（主管工作模式 + 工作开关）、5 行开关按「零基础保护 → 自动工作 → 模型协作 → 提示词润色 → 新项目需求追问」排列、首屏完整可见 5 行开关且「运行状态」区标题进入首屏、快捷动作主按钮唯一且不撑满；`scrollHeight` 从旧版基线 2957px（两卡全展开 1812px）降到默认收起态约 1194px（-60%，硬断言 ≤1250px）；零基础保护关闭 / 模型协作开启+手动两种状态；v1.0 系列公开截图为 `panel.jpg` / `panel-middle.jpg` / `panel-bottom.jpg` / `panel-mode-strict.jpg` / `panel-interview-off.jpg`（见 screenshots/），并断言工作方式区没有 >60px 的卡内空洞；每次截图前显式设置滚动位置（top / 45% / bottom / 运行状态区 / 动作区），避免不同状态截到同一屏；e2e 仍会先关闭 DSH 首次启动的「预览版说明 / 添加一个 API Key」引导弹窗、公开截图前临时隐藏 toast；离线 smoke 断言两卡结构、5 行开关、说明默认收起、展开 6 条清单、无重复 key，与 i18n key 的中英对齐（T27 后 224 对）；真实 e2e 复核后又修掉两处：项目条「刷新」按钮禁止换行（真实环境曾被挤成两行）、分区间距 22→20px + 开关行 padding 8→6px（`scrollHeight` 1851→1812，阈值仍硬断言 ≤1850），并把模型协作展开态截图改为只展开该行、折叠其它行后截图，证据可直接证明无卡内空洞；
+- 自动工作次级开关（插件 1.0.0 起）：smoke 断言「工作开关」第 2 行内嵌缩进次级行、小号开关默认 `aria-checked=false` 且 `disabled`（`autoWork` 关闭时不响应点击）、展开体渲染完整峰谷口径（09:00–12:00 / 周末/节假日）、POST/localStorage 回落（`psup.economicalAutoWork:<cwd>`）源码契约，i18n 计数 224 × zh/en 且无重复键；host-smoke 66 checks（默认 false、POST true 持久化且不重置其它字段、非法 'yes'/1/null → `invalid-economical-auto-work`、局部更新保留）；e2e 断言默认态次级行可见但 disabled → 开启自动工作后解除置灰并可切上（独立 toast「更经济」）→ 刷新后保持 → 收尾恢复关，新增 e2e 内部证据截图 `panel-eco-default.png`；默认态 `scrollHeight` 硬断言仍 ≤1250px（离线 harness 实测 1190px、首屏 5 行开关 bottom≈764px、「运行状态」标题 top≈799px，计入次级行后仍有首屏余量）；
+- 分区级折叠（插件 1.0.0 起）：smoke 断言 5 个分区折叠按钮、默认 `aria-expanded`（工作方式/快捷动作展开、运行状态/规则自检/使用说明收起）、`aria-controls`/body id 对应、收起时一行摘要（团队看板降级或成员/任务/待投递计数、`x / 9 项就绪`、`4 组 / 7 个动作`、主管四步流程）、localStorage `psup.zone.<zone>` 落盘与重渲染恢复；e2e 断言默认态收起/展开、摘要文本、点击标题行展开后团队卡与自检清单可见、刷新后分区选择保持、全展开与恢复默认靠 `panel-zones-default.png` / `panel-zones-expanded.png` 两张 e2e 内部证据截图取证；默认态 `scrollHeight` 硬断言 ≤1250px（真实 e2e 实测 1194px，首屏 5 行开关 bottom≈768px、「运行状态」标题 top≈804px；离线 harness 预估 1190px/bottom 764px/top 799px）；i18n 计数 224 × zh/en；
+- host 半侧 `scripts/host-smoke.mjs` 53 项离线断言全 PASS（配置字段默认值/写入读回/单字段局部更新、`economicalAutoWork` 次级开关默认值与非法值 400、auto-work 队列计数与占位符/上限/截断、team-board 成员与任务 revision 去重/待投递差集/缺失降级、`subagent/catalog` v3 成员与 `team/mode`/release/重复 queued、非法输入 400/405/403）；
 - 运行时无异常、无 console error；深浅两套主题均使用宿主设计变量，暗色截图见上。
 - 安装器健壮性（2026-10-25）：26 条断言覆盖 symlink/copy 安装、损坏 JSON 非 0、`--dry-run` 零写入、两种卸载、无 python3 PATH、真实 profile 未被触碰；`--dry-run` / `--copy` / `--profile` / `DSH_HOME` 均实测生效。
 
@@ -199,8 +201,8 @@ bash install-plugin.sh            # 或先 bash install-plugin.sh --dry-run 看�
 
 「工作开关」清单里的「模型协作」行：默认关；打开后二选一——「AI 自动选择」（默认，展开 6 行可编辑「自动路由表」，逐任务选模型或留「推荐默认」）或「用户手动选择」（6 行任务类型→模型指派）。状态写 `<工作区>/.dsh/supervisor.config.json` 的 `modelCollaboration`（`autoRoutes` / `assignments`）。
 
-- 仅 `subagent` 支持跨模型（`provider`/`model` 成对）；`spawn_teammate` 不能选模型。
-- **规则：模型协作开启时只用 `subagent` 派发、不组建智能体团队**——teammate 创建时继承 Lead 当前模型、不能按任务选模型，会让模型协作失效；需要并行就开多个子智能体。
+- 仅 `subagent` 支持跨模型（`provider`/`model`/`reasoning_effort`，可成对传入）；`subagent_fork` 没有路由字段。
+- **规则：模型协作按任务给 `subagent` 选模型**——Team 模式只提供共享任务板与团队任务工具，不影响按任务选模型；需要并行就开多个子智能体，开不开 Team 都能选模型。旧「teammate 继承 Lead 模型、不能按任务选模型」的说法在 rc.5 已失效（teammate 即具名 subagent）。
 - 模型下拉由 host 端 `/plugins/dsh-project-supervisor/models` 从本机 LLM 服务动态枚举（读不到时回退内置 deepseek-flash / deepseek-v4-pro）；换机器/换 provider 后重选。
 
 ## 一键安装口令（给任意新工作区）
@@ -218,13 +220,13 @@ bash install-plugin.sh            # 或先 bash install-plugin.sh --dry-run 看�
 ```bash
 node --check index.js
 node --check client.js
-node scripts/smoke.mjs           # 客户端 bundle 注册断言（214 keys × zh/en）
-node scripts/host-smoke.mjs      # host 半侧 endpoint 离线断言（含 rc.5 ownerName 形状）
+node scripts/smoke.mjs           # 客户端 bundle 注册断言（224 keys × zh/en）
+node scripts/host-smoke.mjs      # host 半侧 endpoint 离线断言（含 rc.5 catalog/teamMode/ownerName）
 node scripts/compat-check.mjs    # 版本兼容矩阵（HOME=$(mktemp -d) 运行）
 node scripts/rc5-smoke.mjs --nm <rc.5 node_modules 根>  # rc.5 隔离启动 smoke（不提供则 SKIP）
 ```
 
-`smoke.mjs` 用 `node:vm` + 假 `__ModuleLoader__`/React/ctx/localStorage，校验 factory 注册、inject 列表、locale 字典（214 个 key × zh/en）、`main` 与 `sidebar.panellist` slot 注册，并浅渲染主面板断言工作方式区两张全宽卡、5 行开关顺序与开关契约（`role=switch` + `data-field`）、5 个行尾「说明」默认收起、零基础保护行展开后 6 条清单、7 个快捷动作 + 7 个动作「说明」、无残留旧类名/文案；并断言「自动工作」行内嵌套次级行（名称/单行提示/小号开关默认关且 disabled/展开体含峰谷口径）与 `economicalAutoWork` 的 POST/localStorage 源码契约；再断言 5 个分区折叠按钮的默认展开态（工作方式/快捷动作展开、运行状态/规则自检/使用说明收起）、`aria-controls`/body id 对应、收起态摘要文案、localStorage `psup.zone.<zone>` 预置后重渲染全展开；另解析字典源码断言 zh/en 键集一致、无重复键，且键与文案都不含外部压缩组件字样（负向断言，防回潮）。`host-smoke.mjs` 覆盖 `autoWork` 与次级 `economicalAutoWork` 的默认值/校验/局部更新与 `/auto-work` 队列路由（计数、占位符、截断、上限、405/403/400、只读写保护），并用临时 HOME + 多帧 zstd 会话日志 fixture 覆盖 `/team-board`（成员/任务 revision 去重/待投递差集/预览截断/缺失降级/400/405/403），同时断言已删除的运行态路由不再注册。两者均可离线运行。
+`smoke.mjs` 用 `node:vm` + 假 `__ModuleLoader__`/React/ctx/localStorage，校验 factory 注册、inject 列表、locale 字典（224 个 key × zh/en）、`main` 与 `sidebar.panellist` slot 注册，并浅渲染主面板断言工作方式区两张全宽卡、5 行开关顺序与开关契约（`role=switch` + `data-field`）、5 个行尾「说明」默认收起、零基础保护行展开后 6 条清单、4 组 / 7 个动作 + 7 个动作「说明」、无残留旧类名/文案；并断言「自动工作」行内嵌套次级行（名称/单行提示/小号开关默认关且 disabled/展开体含峰谷口径）与 `economicalAutoWork` 的 POST/localStorage 源码契约；再断言 5 个分区折叠按钮的默认展开态（工作方式/快捷动作展开、运行状态/规则自检/使用说明收起）、`aria-controls`/body id 对应、收起态摘要文案、localStorage `psup.zone.<zone>` 预置后重渲染全展开；另解析字典源码断言 zh/en 键集一致、无重复键，且键与文案都不含外部压缩组件字样（负向断言，防回潮）。`host-smoke.mjs` 覆盖 `autoWork` 与次级 `economicalAutoWork` 的默认值/校验/局部更新与 `/auto-work` 队列路由（计数、占位符、截断、上限、405/403/400、只读写保护），并用临时 HOME + 多帧 zstd 会话日志 fixture 覆盖 `/team-board`（成员/任务 revision 去重/待投递差集/预览截断/缺失降级/400/405/403，以及 `subagent/catalog` v3 → 成员、`team/mode` 开关、release 清 owner、重复 queued 只计一次），同时断言已删除的运行态路由不再注册。两者均可离线运行。
 
 真实浏览器 e2e（需要带 token 的 `dsh web` 地址，会启动一次性 headless Chrome 并截图）：
 
@@ -243,12 +245,12 @@ node scripts/e2e-screenshot.mjs "http://127.0.0.1:3099/?token=<token>" /tmp/shot
 - **没验证的**：真机 Windows 硬件与 DSH 进程（本机是 macOS）。请在真机 Windows 上做一次人工冒烟。
 - **恢复**：若 DSH 起不来，`node install-plugin.mjs --uninstall`（非默认 profile 加 `--profile <目录>`）后重启；仍不行就删 profile `package.json` 里 `dsh-project-supervisor` 的两处条目。
 
-## 限制（v1.0.2）
+## 限制（v1.2.0）
 
-- 面板只能读会话日志与文件，不能代替对话里的主管，也不能触发对话框或改任务状态；rc.5 下成员/待投递为历史字段，面板不伪造这两类数据。
+- 面板只能读会话日志与文件，不能代替对话里的主管，也不能触发对话框或改任务状态；唯一例外是点击「复制开工口令」时的套件安装（`POST /install`，只写当前工作区、固定安装器、默认不覆盖）。rc.5 下 `team/member` 与 `team/message/*` 是历史字段，成员改由 `subagent/catalog` 提供，Team 关闭时待投递显示「—」，面板不伪造这两类数据。
 
 - 团队与任务卡与自动工作计数都是只读展示（只解析本地会话日志与队列文件，不写任何文件）；面板除五个开关、工作模式与模型协作选择外只读：不会替你执行 git init、写 README、开对话框；这些动作仍由对话里的主管完成。
-- 严格派发模式完全依赖 Agent Teams 可创建对话框：成员上限已满或会话未启用 Team 工具时会明确报阻塞，不会假装派发。
+- 严格派发模式依赖 `subagent`（可具名）开对话框；并发受 `subagent.maxActiveSubagents`（本机 16，整棵树共享）与 `maxDepth` 限制，满员或工具不可用时明确报阻塞，不会假装派发。Team 的共享任务工具需用户先在页头「子智能体→任务板」开启。
 - 项目选择基于会话记录的 `cwd`：没有会话记录的工作区不会出现（先在 DSH 打开它并新建会话）。
 - 自检只判存在性，不校验内容质量；`.dsh/skills` 探测的是项目级技能目录，全局技能不在此列。
 - 改客户端 `client.js` 后刷新页面即可（HMR 需要源码仓库 dev watcher，本地 link 安装没有）；改 host 半侧 `index.js` 后需要**重启 `dsh web`**。

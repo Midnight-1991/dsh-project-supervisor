@@ -483,7 +483,7 @@ function install(options) {
   console.log('完成。下一步：');
   console.log('1. 在 DSH 里把 ' + target + ' 注册/打开为工作区，新建一个会话（cwd 必须是该目录）。');
   console.log('2. 直接说项目目标，或说「你当项目主管」进入主管模式。');
-  console.log('3. 想看并行对话框：打开会话页头的「智能体团队」面板点成员行。');
+  console.log('3. 想看并行对话框：打开会话页头的「子智能体」入口点成员行；共享任务板需先在「启用智能体团队协作」开启。');
   console.log('4. 冒烟清单见 主管手册.md「下次新会话的冒烟清单」。');
   if (IS_WINDOWS) console.log('5. Windows 提示：若 DSH 异常，先删除该工作区，再重启 `dsh web` 排查。');
 }

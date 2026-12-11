@@ -105,6 +105,15 @@ rm -rf "$PKG_DIR/public"
 rm -f "$PKG_DIR"/research/05-*.md "$PKG_DIR"/research/06-*.md "$PKG_DIR"/research/08-*.md
 rm -f "$PKG_DIR"/research/1[0-9]-*.md "$PKG_DIR"/research/INCIDENT-*.md
 rm -rf "$PKG_DIR/research/review-public-repo"
+rm -f "$PKG_DIR/research/review-repo-compliance.md"
+# 只保留公开调研 01–04 / 07 / 09 + README；内部评审与批次记录不随包
+for f in "$PKG_DIR"/research/*.md; do
+  case "$(basename "$f")" in
+    01-*|02-*|03-*|04-*|07-*|09-*|README.md) ;;
+    *) rm -f "$f" ;;
+  esac
+done
+
 echo "  staging: 已剔除内部评审/事故报告（保留公开 01–04/07/09 与 README）"
 for public_doc in research/README.md 主管手册.md 安装说明.md CHANGELOG.md; do
   if grep -nE 'research/0[568]-|research/1[0-9]-|INCIDENT-|05-acceptance-review|06-beginner-guard|08-interview-review|10-hardening-review|11-installer-fixes-review|12-public-repo-review|13-team-reuse-review|14-publish-review' "$PKG_DIR/$public_doc" >/dev/null 2>&1; then

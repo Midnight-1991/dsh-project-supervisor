@@ -140,8 +140,13 @@ check('B1 host half uses os.homedir (Windows has no $HOME)', () => {
   assert(hostSource.includes('os.homedir'), 'os.homedir missing');
   assert(!/process\.env\.HOME/.test(hostSource), 'still reads process.env.HOME');
 });
-check('B2 host half has no shell / child process / POSIX-only modules', () => {
-  assert(!/child_process|execSync|spawnSync|spawn\(/.test(hostSource), 'shell usage found');
+check('B2 host half only uses a controlled spawn (no shell/exec/POSIX-only modules)', () => {
+  // The install route deliberately spawns the kit installer with shell:false
+  // and a fixed argument list; anything shell-like or synchronous stays banned.
+  assert(hostSource.includes('node:child_process'), 'controlled child_process import missing');
+  assert(hostSource.includes('shell: false'), 'spawn must disable the shell');
+  assert(!/execSync|spawnSync|execFile|(?<!\.)\bexec\(/.test(hostSource), 'shell/exec usage found');
+  assert(!/shell:\s*true/.test(hostSource), 'shell:true usage found');
   assert(!/require\(['"]os['"]\)/.test(hostSource), 'CJS require in ESM');
 });
 check('B3 client half handles backslash cwd (Windows chips)', () => {

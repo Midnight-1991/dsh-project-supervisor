@@ -19,7 +19,7 @@
 #   9) setup/patches/*/patch.py selftest     可选补丁自测（只读真实安装；逐个跑）
 #  10) setup/selftest.sh                     全量安装包回归（--fast 时 SKIP）
 #  11) git 卫生                              git diff --check + HEAD 记录（不要求工作树干净）
-#  12) 密钥扫描                              git grep 常见密钥赋值，排除示例/模板后必须 0 命中
+#  12) 密钥扫描                              git grep 常见密钥赋值，排除示例/模板与测试夹具后必须 0 命中
 #
 # 输出：步骤表 + 失败步骤的输出尾部；末行汇总「PASS n / FAIL n / SKIP n」。
 # 退出码：0 = 无 FAIL；1 = 有 FAIL；2 = 用法错误。
@@ -272,14 +272,17 @@ if command -v git >/dev/null 2>&1 && ( cd "$WORKSPACE" && git rev-parse --is-ins
   SECRET_LOG="$TMPD/secret-scan.log"
   t0="$(now_ms)"
   rc=0
+  # 排除：示例/模板/文档、setup/ 与 research/（含公开文档与历史记录）、以及**测试夹具**
+  # ——已知误报 push-norms/test/config.test.mjs:30 的 `exemptSecret` 变量名（夹具本身不是密钥）。
   ( cd "$WORKSPACE" && git grep -nEi '(api[_-]?key|secret|access[_-]?token|password)[[:space:]]*=' -- \
-      . ':!*.example' ':!*.template' ':!*.md' ':!setup/' ':!research/' ) > "$SECRET_LOG" 2>&1 || rc=$?
+      . ':!*.example' ':!*.template' ':!*.md' ':!setup/' ':!research/' \
+      ':!push-norms/test/' ':!*/test/*' ) > "$SECRET_LOG" 2>&1 || rc=$?
   t1="$(now_ms)"
   case "$rc" in
     0)
       add_step secrets FAIL "密钥扫描（git grep）" "$((t1 - t0))ms" "命中 $(wc -l < "$SECRET_LOG" | tr -d ' ') 行：$(head -n 3 "$SECRET_LOG" | tr '\n' '|' | cut -c1-300)"
       ;;
-    1) add_step secrets PASS "密钥扫描（git grep）" "$((t1 - t0))ms" "0 命中（已排除 *.example/*.template/*.md/setup/research）" ;;
+    1) add_step secrets PASS "密钥扫描（git grep）" "$((t1 - t0))ms" "0 命中（已排除示例/模板/文档、setup/、research/ 与测试夹具 push-norms/test/、*/test/*）" ;;
     *) add_step secrets SKIP "密钥扫描（git grep）" "$((t1 - t0))ms" "git grep 不可用或参数不兼容（exit ${rc}）" ;;
   esac
 else
