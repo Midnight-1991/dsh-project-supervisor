@@ -13,12 +13,13 @@
 - **快捷动作整合（A）**：7 个平铺动作改为 4 组——开工（复制开工口令，唯一主按钮）、安装 / 迁移、交接与状态、验收；仍保留 7 个复制按钮与每个按钮的「说明」disclosure；摘要改为「4 组 · 7 个动作」。
 - **开工自动安装**：点击「复制开工口令」时按需探测 `.dsh/supervisor-kit.json`；未安装则调用 host 新路由 `POST /plugins/dsh-project-supervisor/install`，由插件旁受信 kit 执行 `install-supervisor.mjs <cwd> --with-research --with-setup`（无 `--force`），成功后复制开工口令。无本地 kit 源/安装失败/超时回退复制一键安装口令；目标已有非主管 `AGENTS.md` 时复制合并指引（`AGENTS.supervisor.md`），不复制开工口令。
 - **host 安全边界**：install 路由同源 POST、cwd 必须在 home 内、固定安装器与参数、`shell:false`、120s 超时、每流 16KB 上限；插件由「四路由只读」变为「五路由，install 是唯一受控写」。
-- **测试**：smoke 4 组 / 7 按钮 / 7 disclosure / 1 primary / 224 keys；host-smoke 新增 install 路由正负例与三种 kit 布局解析（53→66 checks）；compat 的「host 无 child_process」断言改为「仅允许受控 spawn（shell:false）」。
+- **测试**：smoke 4 组 / 7 按钮 / 7 disclosure / 1 primary / 225 keys；host-smoke 新增 install 路由正负例与三种 kit 布局解析（53→66 checks）；compat 的「host 无 child_process」断言改为「仅允许受控 spawn（shell:false）」。
+- **修复**：已安装但缺 `.dsh/supervisor-kit.json` 的工作区（如套件源码工作区）不再误判未安装；开工自动安装失败的回退改为「安装口令 + 开工口令」组合，保留目标字段；bootstrap 文案模板数改为七。
 
 ### 验证
 
 - 源工作区 `sync-kit --check` **60/60**；`verify-facts --offline` **13/0/0**；`supervisor-verify --fast` **11/0/1**（SKIP 为 --fast 跳过全量 selftest）；`selftest` **24/0**。
-- 插件：`smoke` **224 keys ×2**（4 组 / 7 动作 / 7 说明 / 1 主按钮）、`host-smoke` **66 checks**（新增 install 正负例与三种 kit 布局）、`compat-check` **34/0**、`rc5-smoke` **13/0**。
+- 插件：`smoke` **225 keys ×2**（4 组 / 7 动作 / 7 说明 / 1 主按钮）、`host-smoke` **66 checks**（新增 install 正负例与三种 kit 布局）、`compat-check` **34/0**、`rc5-smoke` **13/0**。
 - 真实安装联调（临时 home 工作区）：首次 POST 返回 `{ok:true,installed:true,version:"2.2.0"}`，写入 `AGENTS.md`/技能/`setup/`/`.dsh/supervisor-kit.json`；二次返回 `alreadyInstalled:true`；目标已有普通 `AGENTS.md` 时返回 `needsMerge:true` 且原文件不变、生成 `AGENTS.supervisor.md`。
 
 ## [2.1.0] 2026-12-11

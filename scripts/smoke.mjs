@@ -272,6 +272,7 @@ const ACTION_GROUP_KEYS = [
   'kickoffInstalling',
   'kickoffInstalled',
   'kickoffFallback',
+  'kickoffFallbackPrefix',
   'kickoffMergePrompt',
   'kickoffMergeDone',
 ];
@@ -287,6 +288,8 @@ assert.deepEqual(
 assert.ok(dictionary.zh.zoneActionsSummary.includes('4 组'), 'zh actions summary must say 4 组');
 assert.ok(dictionary.en.zoneActionsSummary.includes('4 groups'), 'en actions summary must say 4 groups');
 assert.ok(dictionary.zh.zoneActionsSummary.includes('7 个动作'), 'zh actions summary must keep the 7 actions count');
+assert.ok(dictionary.zh.bootstrap.includes('七个模板'), 'zh bootstrap prompt must say seven templates');
+assert.ok(dictionary.en.bootstrap.includes('seven templates'), 'en bootstrap prompt must say seven templates');
 assert.ok(
   dictionary.zh.kickoffMergePrompt.includes('AGENTS.md') && dictionary.zh.kickoffMergePrompt.includes('{cwd}'),
   'merge guidance must point at the target AGENTS.md and keep the {cwd} placeholder',
@@ -326,7 +329,7 @@ for (const key of ZONE_COLLAPSE_KEYS) {
 }
 assert.ok(dictionary.zh.zoneRuntimeSummary.includes('{members}') && dictionary.zh.zoneRuntimeSummary.includes('{pending}'), 'runtime summary must keep count placeholders');
 assert.ok(dictionary.zh.zoneChecksSummary.includes('{ready}'), 'checks summary must keep the ready count placeholder');
-assert.equal(Object.keys(dictionary.zh).length, 224, 'locale dictionary must keep the T27 key count (215) + 9 action-group/kickoff keys = 224 per language');
+assert.equal(Object.keys(dictionary.zh).length, 225, 'locale dictionary must keep the T27 key count (215) + 10 action-group/kickoff keys = 225 per language');
 
 // Regression guard (B1): a duplicate key inside one dictionary literal silently
 // overwrites earlier copy (teamHint/healthHint were reused by the new efficiency
@@ -812,7 +815,11 @@ assert.ok(
 assert.ok(source.includes('postInstall'), 'kickoff auto-install must go through postInstall()');
 assert.ok(source.includes('busyAction'), 'kickoff must track its in-flight install state via busyAction');
 assert.ok(source.includes('kickoffMergePrompt'), 'needsMerge must copy the merge guidance');
-assert.ok(source.includes('kickoffFallback'), 'install failure must fall back to the one-paste bootstrap prompt');
+assert.ok(source.includes('kickoffFallback'), 'install failure must fall back to the combined install + kickoff prompt');
+assert.ok(source.includes('kickoffFallbackPrefix'), 'install failure fallback must explain the install step before the kickoff request');
+assert.ok(source.includes('checksInstalled'), 'kit detection must use checks when the marker is absent');
+assert.ok(source.includes("ok('agents')") && source.includes("ok('skill')"), 'kit detection must require AGENTS.md and the project skill before treating a marker-less workspace as installed');
+assert.ok(source.includes("t('bootstrap')") && source.includes('kickoffText()'), 'fallback copy must keep the goal field by appending the kickoff prompt');
 assert.ok(
   source.includes("probe(sessionId, '.dsh/supervisor-kit.json')") ||
     source.includes("probe(sessionId, '.dsh/supervisor-kit.json',"),

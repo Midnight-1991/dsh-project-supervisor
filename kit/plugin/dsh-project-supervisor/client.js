@@ -249,7 +249,8 @@
         actionGroupVerify: '验收',
         kickoffInstalling: '正在安装主管套件…',
         kickoffInstalled: '主管套件已安装，开工口令已复制',
-        kickoffFallback: '自动安装失败，已复制一键安装口令',
+        kickoffFallback: '自动安装失败，已复制「安装 + 开工」口令',
+        kickoffFallbackPrefix: '当前工作区未检测到已安装的主管套件。请先按下面的一键安装口令安装，装完再按最后的开工要求执行。',
         kickoffMergePrompt:
           '当前工作区的 AGENTS.md 已有自己的规则，主管套件没有覆盖它。安装器已把主管规则写到 {cwd}/AGENTS.supervisor.md；请把它并入 AGENTS.md，不要删除原有内容：\n'
           + '1) 先读 {cwd}/AGENTS.supervisor.md，并保留 {cwd}/AGENTS.md 的现有段落；\n'
@@ -282,7 +283,7 @@
           + '   仓库路线：git clone --depth 1 https://github.com/Midnight-1991/dsh-project-supervisor.git /tmp/dsh-project-supervisor-kit && bash /tmp/dsh-project-supervisor-kit/kit/install-supervisor.sh . --with-research --with-setup\n'
           + '   zip 路线（无 git）：从 https://github.com/Midnight-1991/dsh-project-supervisor/releases 下载 project-supervisor-kit-*.zip，解压后运行 bash <解压目录>/install-supervisor.sh . --with-research --with-setup\n'
           + '   Windows：把上面脚本换成 node <目录>\\install-supervisor.mjs . --with-research --with-setup\n'
-          + '2) 验收并逐项告诉我：AGENTS.md 是否以「# 项目主管作业规则（本工作区）」开头；.dsh/skills/project-supervisor/SKILL.md 与 templates/ 五个模板；主管手册.md；research/README.md 与 research/DECISIONS.md；setup/ 下 sync-kit.sh、selftest.sh、verify-facts.sh；.dsh/supervisor-kit.json 的版本号与 withResearch/withSetup。\n'
+          + '2) 验收并逐项告诉我：AGENTS.md 是否以「# 项目主管作业规则（本工作区）」开头；.dsh/skills/project-supervisor/SKILL.md 与 templates/ 七个模板；主管手册.md；research/README.md 与 research/DECISIONS.md；setup/ 下 sync-kit.sh、selftest.sh、verify-facts.sh；.dsh/supervisor-kit.json 的版本号与 withResearch/withSetup。\n'
           + '3) 装完提醒我在同一目录「新建会话」让常驻规则生效；本会话先按 AGENTS.md 规则继续。\n'
           + '4) 失败就原样贴出错误与退出码，不要擅自删文件重试。',
         installCmd: 'bash "{cwd}/setup/install-supervisor.sh" "/path/to/workspace" --with-research --with-setup',
@@ -506,7 +507,8 @@
         actionGroupVerify: 'Verification',
         kickoffInstalling: 'Installing the supervisor kit…',
         kickoffInstalled: 'Supervisor kit installed; kickoff prompt copied',
-        kickoffFallback: 'Automatic install failed; one-paste install prompt copied',
+        kickoffFallback: 'Automatic install failed; install + kickoff prompt copied',
+        kickoffFallbackPrefix: 'No installed supervisor kit was detected in this workspace. Install it with the one-paste prompt below, then follow the kickoff request at the end.',
         kickoffMergePrompt:
           'This workspace already has its own AGENTS.md, so the supervisor kit did not overwrite it. The installer wrote the supervisor rules to {cwd}/AGENTS.supervisor.md; merge them into AGENTS.md without deleting the current content:\n'
           + '1) Read {cwd}/AGENTS.supervisor.md and keep the existing sections in {cwd}/AGENTS.md;\n'
@@ -539,7 +541,7 @@
           + '   repo route: git clone --depth 1 https://github.com/Midnight-1991/dsh-project-supervisor.git /tmp/dsh-project-supervisor-kit && bash /tmp/dsh-project-supervisor-kit/kit/install-supervisor.sh . --with-research --with-setup\n'
           + '   zip route (no git): download project-supervisor-kit-*.zip from https://github.com/Midnight-1991/dsh-project-supervisor/releases, then run bash <unzipped>/install-supervisor.sh . --with-research --with-setup\n'
           + '   Windows: use node <dir>\\install-supervisor.mjs . --with-research --with-setup\n'
-          + '2) Verify and report: AGENTS.md starts with "# 项目主管作业规则（本工作区）」"; .dsh/skills/project-supervisor/SKILL.md + five templates; 主管手册.md; research/README.md + research/DECISIONS.md; setup/ has sync-kit.sh, selftest.sh, verify-facts.sh; version + withResearch/withSetup in .dsh/supervisor-kit.json.\n'
+          + '2) Verify and report: AGENTS.md starts with "# 项目主管作业规则（本工作区）」"; .dsh/skills/project-supervisor/SKILL.md + seven templates; 主管手册.md; research/README.md + research/DECISIONS.md; setup/ has sync-kit.sh, selftest.sh, verify-facts.sh; version + withResearch/withSetup in .dsh/supervisor-kit.json.\n'
           + '3) Remind me to open a NEW session in the same directory for the standing rules to load; continue this session per AGENTS.md.\n'
           + '4) On failure, paste the exact error and exit code; do not delete files and retry blindly.',
         installCmd: 'bash "{cwd}/setup/install-supervisor.sh" "/path/to/workspace" --with-research --with-setup',
@@ -1422,18 +1424,32 @@
           return data;
         };
 
-        // 套件是否已安装：只探测 marker，不新增自检项。missing = 未安装，其余一律未知。
+        // 套件是否已安装：marker 优先；旧安装/源码工作区可能没有 marker，
+        // 但 AGENTS.md 与项目技能已存在，按“已安装”处理，避免误回退到安装口令。
+        const checksInstalled = () => {
+          if (!checks || checks.status !== 'ready') return null;
+          const ok = (key) => {
+            const item = (checks.checks || []).find((check) => check && check.key === key);
+            return !!(item && item.ok);
+          };
+          return ok('agents') && ok('skill');
+        };
         const probeKit = async (sessionId) => {
-          if (!sessionId || typeof probe !== 'function') return 'unknown';
-          try {
-            const result = await probe(sessionId, '.dsh/supervisor-kit.json');
-            if (result && result.ok) return 'installed';
-            const code = result && result.error ? result.error.code : undefined;
-            if (code === 'workspace-file/not-found') return 'missing';
-            return 'unknown';
-          } catch (err) {
-            return 'unknown';
+          let marker = 'unknown';
+          if (sessionId && typeof probe === 'function') {
+            try {
+              const result = await probe(sessionId, '.dsh/supervisor-kit.json');
+              if (result && result.ok) return 'installed';
+              const code = result && result.error ? result.error.code : undefined;
+              if (code === 'workspace-file/not-found') marker = 'missing';
+            } catch (err) {
+              marker = 'unknown';
+            }
           }
+          const byChecks = checksInstalled();
+          if (byChecks === true) return 'installed';
+          if (marker === 'missing') return byChecks === false ? 'missing' : 'unknown';
+          return 'unknown';
         };
 
         // 开工：未安装才自动安装；安装失败回退一键安装口令；需要合并时给合并指引。
@@ -1468,7 +1484,10 @@
             await copy(kickoffText(), 'kickoffInstalled');
             return;
           }
-          await copy(t('bootstrap'), 'kickoffFallback');
+          // 安装失败也要保留“写目标”的位置：先给安装口令，再给开工口令。
+          const fallback = t('kickoffFallbackPrefix') + '\n\n'
+            + t('bootstrap') + '\n\n---\n\n' + kickoffText();
+          await copy(fallback, 'kickoffFallback');
         };
 
         // Panel switches: read the persisted config (host endpoint) for both
