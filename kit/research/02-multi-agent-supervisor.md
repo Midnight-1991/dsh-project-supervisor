@@ -1,5 +1,7 @@
 # 研究②：多智能体 supervisor / orchestrator 模式
 
+> 2026-12-11 注：文中对 DSH 的映射为 0.2.0-rc.2 快照；`spawn_teammate`/`maxMembers` 已在 0.2.2-rc.5 移除（teammate=subagent），现行语义见 `AGENTS.md`/`SKILL.md` 与 `research/DECISIONS.md` D-new，正文仅存历史。
+
 检索日期：2026-10-24。「事实」均对应下方可核实链接；「推断」是我对 DSH Agent Teams 的映射判断，非检索结论。事实快照 2026-10-24；链接与框架版本会漂移，复检用 `setup/verify-facts.sh`。
 
 ## 【模式清单】（事实）

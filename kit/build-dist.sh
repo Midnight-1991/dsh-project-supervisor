@@ -13,7 +13,7 @@
 #   1) cp -R setup/ → staging/project-supervisor-kit-<date>/
 #   2) 脱敏：把本机绝对路径（$HOME、~/<用户名>）替换为 ~，并断言无残留
 #   3) zip -r 打包；同目录写 .zip.sha256（格式 `<sha>  <文件名>`）
-#   4) 解压到临时目录，逐个抽查必需文件（含主管技能 5 个模板，含 wake-brief）+ references/templates 数量 + 合规文件
+#   4) 解压到临时目录，逐个抽查必需文件（含主管技能 7 个模板 + 9 个 references，含 wake-brief）+ references/templates 数量 + 合规文件
 #   5) 打印 zip 路径、大小、sha256
 # =============================================================================
 set -euo pipefail
@@ -105,6 +105,15 @@ rm -rf "$PKG_DIR/public"
 rm -f "$PKG_DIR"/research/05-*.md "$PKG_DIR"/research/06-*.md "$PKG_DIR"/research/08-*.md
 rm -f "$PKG_DIR"/research/1[0-9]-*.md "$PKG_DIR"/research/INCIDENT-*.md
 rm -rf "$PKG_DIR/research/review-public-repo"
+rm -f "$PKG_DIR/research/review-repo-compliance.md"
+# 只保留公开调研 01–04 / 07 / 09 + README；内部评审与批次记录不随包
+for f in "$PKG_DIR"/research/*.md; do
+  case "$(basename "$f")" in
+    01-*|02-*|03-*|04-*|07-*|09-*|README.md) ;;
+    *) rm -f "$f" ;;
+  esac
+done
+
 echo "  staging: 已剔除内部评审/事故报告（保留公开 01–04/07/09 与 README）"
 for public_doc in research/README.md 主管手册.md 安装说明.md CHANGELOG.md; do
   if grep -nE 'research/0[568]-|research/1[0-9]-|INCIDENT-|05-acceptance-review|06-beginner-guard|08-interview-review|10-hardening-review|11-installer-fixes-review|12-public-repo-review|13-team-reuse-review|14-publish-review' "$PKG_DIR/$public_doc" >/dev/null 2>&1; then
@@ -221,6 +230,15 @@ REQUIRED_FILES=(
   skill/templates/auto-work-queue.md
   skill/templates/handoff.md
   skill/scripts/peek-mailbox.mjs
+  skill/references/auto-work-economy.md
+  skill/references/auto-work.md
+  skill/references/beginner-guard.md
+  skill/references/dispatch-command.md
+  skill/references/prompt-polish.md
+  skill/references/rationale.md
+  skill/references/requirement-interview.md
+  skill/references/team-reuse.md
+  skill/references/tools.md
   team-roster.template.md
   team-ledger.template.md
   skill-improving-prompts/SKILL.md
@@ -263,6 +281,15 @@ done
 SUP_SCRIPT_COUNT="$(find "$PKG_VERIFY/skill/scripts" -maxdepth 1 -type f -name '*.mjs' | wc -l | tr -d ' ')"
 [ "$SUP_SCRIPT_COUNT" -ge 1 ] || die "zip 内 skill/scripts 应至少 1 个 .mjs，实际 $SUP_SCRIPT_COUNT"
 [ -s "$PKG_VERIFY/skill/scripts/peek-mailbox.mjs" ] || die "zip 内 skill/scripts/peek-mailbox.mjs 缺失或为空"
+# 主管技能 references/：9 个 .md 细节教材齐全且非空（SKILL/AGENTS 的 references/ 指针不能悬空）
+SUP_REF_COUNT="$(find "$PKG_VERIFY/skill/references" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')"
+[ "$SUP_REF_COUNT" = "9" ] || die "zip 内 skill/references 应为 9 个 .md，实际 $SUP_REF_COUNT"
+for ref in auto-work-economy.md auto-work.md beginner-guard.md dispatch-command.md prompt-polish.md rationale.md requirement-interview.md team-reuse.md tools.md; do
+  [ -s "$PKG_VERIFY/skill/references/$ref" ] || die "zip 内 skill/references/$ref 缺失或为空"
+done
+# 主管技能目录总文件数：SKILL.md + 7 模板 + 2 scripts + 9 references = 19
+SUP_FILE_COUNT="$(find "$PKG_VERIFY/skill" -type f | wc -l | tr -d ' ')"
+[ "$SUP_FILE_COUNT" = "19" ] || die "zip 内 skill/ 应为 19 个文件（SKILL.md + 7 模板 + 2 scripts + 9 references），实际 $SUP_FILE_COUNT"
 # 可选补丁目录：两个自动工作补丁的 patch.py + README 都非空
 for pf in auto-work-timed-ask auto-work-permission; do
   [ -s "$PKG_VERIFY/patches/$pf/patch.py" ] || die "zip 内 patches/$pf/patch.py 缺失或为空"
@@ -283,7 +310,7 @@ grep -q 'Igor Wnek' "$PKG_VERIFY/THIRD_PARTY_NOTICES.md" || die "THIRD_PARTY_NOT
 grep -q 'MIT License' "$PKG_VERIFY/THIRD_PARTY_NOTICES.md" || die "THIRD_PARTY_NOTICES.md 缺少 MIT 全文"
 grep -q 'Copyright (c) 2026 dsh-project-supervisor contributors' "$PKG_VERIFY/plugin/dsh-project-supervisor/LICENSE" || die "插件 LICENSE 版权行应为 workspace"
 if grep -q 'workpsace' "$PKG_VERIFY/plugin/dsh-project-supervisor/LICENSE"; then die "插件 LICENSE 仍有 workpsace 拼写错误"; fi
-echo "  校验:   zip 可解压，必需文件 $VERIFIED/${#REQUIRED_FILES[@]} 通过；主管模板 $SUP_TPL_COUNT 个、主管脚本 $SUP_SCRIPT_COUNT 个、references $REF_COUNT 个、templates $TPL_COUNT 个；合规检查通过"
+echo "  校验:   zip 可解压，必需文件 $VERIFIED/${#REQUIRED_FILES[@]} 通过；主管模板 $SUP_TPL_COUNT 个、主管 references $SUP_REF_COUNT 个、主管脚本 $SUP_SCRIPT_COUNT 个、主管目录 $SUP_FILE_COUNT 个文件；improving-prompts references $REF_COUNT 个、templates $TPL_COUNT 个；合规检查通过"
 
 # 5) 汇总
 SIZE="$(wc -c < "$ZIP_PATH" | tr -d ' ')"

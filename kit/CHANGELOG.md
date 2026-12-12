@@ -2,6 +2,85 @@
 
 格式：`## [版本] 日期` + 变更分类。版本号与同目录 `VERSION` 一致（源工作区为 `setup/VERSION`）。
 
+## [2.4.0] 2026-12-12
+
+### 版本推进
+
+- 套件 **2.3.0 → 2.4.0**（插件不变，仍 1.2.0）。主题：**权限交还平台 + 常驻预算放宽**。
+
+### 变更
+
+- **权限口径改为「随当前 DSH 会话权限范围」**（12 处）：删掉「不改工作区外文件、不发布/删除/花钱、口头要求也不能突破、审批 `never`、git commit/push 禁止」等自我设限，改为「以本会话 DSH 沙箱/审批为准（工具表=授权面）；DSH 允许**且不越出任务写范围**即可执行；被拒即止、不重试、不绕行；越界先回报用户并给可自行执行的命令；不自行改审批/沙箱/预设或提权；不可逆动作先说明影响」。覆盖 `AGENTS.md`、`SKILL.md`、`references/{auto-work,dispatch-command}.md`、`templates/{handoff,task-brief,plan}.md`；保留写范围、验收证据、密钥安全、不编造、pre-judge 禁令与自动工作「不可逆记队列等确认」。
+- **常驻预算放宽**（用户 2026-12-12 批准新规则可进 AGENTS）：`AGENTS.md` 内容目标 7,000 → **8,000B**，门禁 7,200 → **8,400B**（`supervisor-doctor.sh` / `verify-facts.sh` 四处同值）；`SKILL.md` 仍 14,600 / 15,000。理由：P0 后常驻只剩 6,991B，但任何一条新规则都会撞线；给 1KB 正规空间，同时保留「超过 8,000B 优先外置 references」的口径。
+- **全版本同步**：`setup/` 生成副本（`AGENTS.supervisor.md`、`skill/**`、`主管手册.md`）、**ZCode 移植版**（`zcode/plugin/project-supervisor/` 的 SKILL/命令/README，插件版本 0.1.0 → 0.1.1）、`dist/` 安装包与公开仓构建产物均按新口径重出；`主管手册.md` 的预算表与维护原则同步。
+- **文档**：`OBSERVATION.md` 解除「预算已用尽」限制，改为「可加规则，超 8,000B 优先外置」。
+
+### 验证
+
+- `sync-kit.sh --check` 69 文件一致；`supervisor-doctor.sh` 0 FAIL；`verify-facts.sh --offline` 0 FAIL；`selftest.sh` 24/0；`supervisor-verify.sh` 全量 12/0/0；`build-dist.sh` 51/51 必需文件。
+- 旧口径全库检查：`创建时固定|审批 never|不改工作区外` 在规则与移植版中 0 命中（历史记录/存档除外）。
+
+## [2.3.0] 2026-12-12
+
+### 版本推进
+
+- 套件 **2.2.0 → 2.3.0**（插件不变，仍 1.2.0）。主题：**上下文轻量化（P0）**。
+
+### 变更
+
+- **规则三层渐进披露**：`AGENTS.md` 12,889B → **6,991B**（−45.8%，降为路由索引+不变量）；`SKILL.md` 37,988B → **14,174B**（−62.7%，正文 13,551B，只留主线流程/Gate/红旗词/命令模板字段）；低频流程拆到 `.dsh/skills/project-supervisor/references/` **9 个文件**（16,132B，**0 常驻**，`skill` 工具不自动注入 references，正文每条留一行触发句）。
+- **catalog 精简**：project-supervisor `description` 删英文重复句后 **105 字符**（对照：2.2.0 口径 257 字符；仓库内 2.0.2 基线快照为 262 字符——2.2.0 未单独入库，基线以该快照为准），`whenToUse` 保留精简（不进 catalog）。
+- **门禁阈值下调**：`supervisor-doctor.sh` 的 `BUDGET_AGENTS/BUDGET_SKILL` 13,000/38,000 → **7,200/15,000**；`verify-facts.sh` 四处同值，失败文案改为「把细节移进 references/，别塞回 SKILL 正文」。
+- **打包/安装链带上 references**：`sync-kit.sh`（payload + 多余文件清理 + 头注释）、`install-supervisor.sh`、`install-supervisor.mjs`、`build-dist.sh`（必需文件/数量断言）、`selftest.sh`（kit 含 9 个、逐字节一致、漂移可检出）同步；`setup/skill/references/` 由 sync-kit 生成。
+- **文档口径同步**：`主管手册.md` 的上下文占用表/维护原则改为三档（常驻→SKILL 正文→references，往回塞会被门禁拦住）、新增 references 行与「口径变更（P0）」注；`安装说明.md` 的安装清单/文件树补 references。
+- **实测**：套件固定注入（AGENTS + 套件 catalog）≈4,310 → **≈2,123 tok/会话**；加载主管技能 ≈10,318 → **≈4,164 tok**；两项合计 **15,272 → 6,306 tok（−58.7%）**。口径与复跑脚本见工作区 `research/` 下的轻量化记录。
+
+### 验证
+
+- `sync-kit.sh --check` 一致（含 references 9 个）；`selftest.sh` 24/0；`supervisor-verify.sh` 全量 0 FAIL；插件 smoke/host-smoke/compat 全 exit 0；`verify-facts.sh --offline` 0 FAIL；`supervisor-doctor.sh` 0 FAIL。
+- 规则覆盖：`check-coverage.mjs` 20 条不可删规则、33 个原二级标题全有落点，0 FAIL；独立只读评审查阅两份：方案/原型评审 `06-review.md`「规格符合 / 质量可签收」；P0 落地评审 `P0-REVIEW.md`（blocking 见该文件，收口后另行记录）。
+
+## [2.2.0] 2026-12-11
+
+### 版本推进
+
+- 套件 **2.1.0 → 2.2.0**、插件 **1.1.0 → 1.2.0**（快捷动作 4 组整合 + 开工口令自动安装）。
+
+### 变更
+
+- **快捷动作整合（A）**：7 个平铺动作改为 4 组——开工（复制开工口令，唯一主按钮）、安装 / 迁移、交接与状态、验收；仍保留 7 个复制按钮与每个按钮的「说明」disclosure；摘要改为「4 组 · 7 个动作」。
+- **开工自动安装**：点击「复制开工口令」时按需探测 `.dsh/supervisor-kit.json`；未安装则调用 host 新路由 `POST /plugins/dsh-project-supervisor/install`，由插件旁受信 kit 执行 `install-supervisor.mjs <cwd> --with-research --with-setup`（无 `--force`），成功后复制开工口令。无本地 kit 源/安装失败/超时回退复制一键安装口令；目标已有非主管 `AGENTS.md` 时复制合并指引（`AGENTS.supervisor.md`），不复制开工口令。
+- **host 安全边界**：install 路由同源 POST、cwd 必须在 home 内、固定安装器与参数、`shell:false`、120s 超时、每流 16KB 上限；插件由「四路由只读」变为「五路由，install 是唯一受控写」。
+- **测试**：smoke 4 组 / 7 按钮 / 7 disclosure / 1 primary / 225 keys；host-smoke 新增 install 路由正负例与三种 kit 布局解析（53→66 checks）；compat 的「host 无 child_process」断言改为「仅允许受控 spawn（shell:false）」。
+- **修复**：已安装但缺 `.dsh/supervisor-kit.json` 的工作区（如套件源码工作区）不再误判未安装；开工自动安装失败的回退改为「安装口令 + 开工口令」组合，保留目标字段；bootstrap 文案模板数改为七。
+
+### 验证
+
+- 源工作区 `sync-kit --check` **60/60**；`verify-facts --offline` **13/0/0**；`supervisor-verify --fast` **11/0/1**（SKIP 为 --fast 跳过全量 selftest）；`selftest` **24/0**。
+- 插件：`smoke` **225 keys ×2**（4 组 / 7 动作 / 7 说明 / 1 主按钮）、`host-smoke` **66 checks**（新增 install 正负例与三种 kit 布局）、`compat-check` **34/0**、`rc5-smoke` **13/0**。
+- 真实安装联调（临时 home 工作区）：首次 POST 返回 `{ok:true,installed:true,version:"2.2.0"}`，写入 `AGENTS.md`/技能/`setup/`/`.dsh/supervisor-kit.json`；二次返回 `alreadyInstalled:true`；目标已有普通 `AGENTS.md` 时返回 `needsMerge:true` 且原文件不变、生成 `AGENTS.supervisor.md`。
+
+## [2.1.0] 2026-12-11
+
+### 版本推进
+
+- 套件 **2.0.2 → 2.1.0**、插件 **1.0.2 → 1.1.0**（DSH 0.2.2-rc.5 子智能体语义迁移与门禁修复；无新增配置字段）。
+
+### 变更
+
+- **规则/文档**：`spawn_teammate`/`context="fresh"` 全部改为 `subagent`/`subagent_fork`；`team_task_*` 加 Team 模式门控（仅在根会话「启用智能体团队协作」后可用，否则 `plan.md`+`LEDGER.md`）；claim/complete/reassign 带 `expected_revision`；`interrupt_agent` 默认不可用；`maxMembers` 改为 `subagent.maxActiveSubagents`/`maxDepth`；模型协作与 Team 模式并存；入口改为「子智能体 → 任务板」。
+- **插件**：team-board 读取 `subagent/catalog` v3 与 `team/mode`，成员/待投递不再结构性为 0；release 清 ownerName；重复 `queued` 去重；新增 `teamUnassigned`；`dsh.client.inject` 补 `ui-layout`/`ui-sidebar`；文案与 README 同步 rc.5。
+- **门禁**：`verify-facts` 改查 `@deepseek-ai/dsh-agent-team` 常量并新增规则面回归；`team-permissions` 标注仅 0.2.2-rc.1 适用，rc.5 `status`/`selftest` 返回不适用/SKIP；密钥扫描排除测试夹具已知误报。
+- **安装说明**：删除 `agent-team.maxMembers` 启动失败配置，改 `subagent.maxDepth/maxActiveSubagents`；模板/名册/账本同步新上限与工具名。
+- **快捷动作路径**：`installCmd`/`doctorCmd`/`verifyCmd` 的 `{cwd}` 与目标路径加引号（含空格的路径可用）；「安装到其他工作区」帮助改为同机口径，跨机器指向「一键安装口令」；`安装说明`/`一键安装口令` 同步引号；smoke 新增路径与帮助断言。
+
+### 验证
+
+- 源工作区 `sync-kit --check` **60/60**；`verify-facts --offline` **PASS 13 / WARN 0 / FAIL 0**；`supervisor-verify --fast` **PASS 11 / FAIL 0 / SKIP 1**（SKIP 为 --fast 跳过全量 selftest）；`setup/selftest.sh` **PASS 24 / FAIL 0**。
+- 插件：`smoke` **215 keys ×2**、`host-smoke` **53 checks**（含 `subagent/catalog` v3 → 成员、`team/mode` true/false、release 清 owner、重复 `queued` 只计一次）、`compat-check` **34/0**、`rc5-smoke` **13 checks / exit 0**、`node --check` 通过。
+- 真实 rc.5 lead 日志（6 条 `subagent/catalog`、0 条 `team/member`）：team-board 返回 **6 个成员**、`teamMode=null`、tasks=0；成员不再结构性为 0。
+- 预算：AGENTS **12889B**（≤13000）、SKILL **37988B**（≤38000）。`git diff --check` 干净。
+
 ## [2.0.2] 2026-11-29
 
 ### 版本推进

@@ -4,7 +4,7 @@ AI-assisted contributions are welcome when disclosed.
 
 We accept AI-assisted code, tests, documentation and research, provided the
 disclosure below. This policy covers this repository (the DSH project-supervisor
-plugin package and the `kit/` share package).
+kit) and its released plugin package.
 
 ## Disclosure / 披露要求
 
@@ -22,7 +22,6 @@ plugin package and the `kit/` share package).
 
 ## Scope / 适用范围
 
-This policy applies to all files in this repository, including the plugin
-sources (`index.js`, `client.js`, `scripts/`), `kit/`, issue and PR
-descriptions, and release notes. It does not change the license (MIT) or any
-third-party policy.
+This policy applies to all files in this repository, including `plugin/`,
+`setup/`, `research/`, `push-norms/`, issue and PR descriptions, and release
+notes. It does not change the license (MIT) or any third-party policy.

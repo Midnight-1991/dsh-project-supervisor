@@ -7,15 +7,18 @@
  * write, validation and same-origin checks. No DSH process needed.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
-import { apply, escapeWorkspacePath, inject } from '../index.js';
+import { apply, escapeWorkspacePath, inject, resolveKitRoot } from '../index.js';
 
 const HOME_BACKUP = process.env.HOME;
 const DSH_HOME_BACKUP = process.env.DSH_HOME;
+const KIT_ENV_BACKUP = process.env.DSH_SUPERVISOR_KIT;
+const NODE_ENV_BACKUP = process.env.DSH_NODE_EXECUTABLE;
 const root = mkdtempSync(path.join(tmpdir(), 'psup-host-'));
 process.env.HOME = root;
 process.env.DSH_HOME = path.join(root, '.dsh');
@@ -855,6 +858,129 @@ try {
     assert.ok(readFileSync(rc5LogFile).equals(rc5LogBytesBefore), 'team-board GET must not modify the rc.5 log');
     pass('team-board reads the rc.5 ownerName snapshot and falls back to null without members');
 
+    // DSH 0.2.2-rc.5 team mode + subagent/catalog v3: the catalog feeds the
+    // member chips, team/mode gates the historical pending mailbox, a released
+    // task drops its owner, and a duplicate enqueue counts once.
+    const catalogSessionId = 'session-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const catalogSessionDir = path.join(
+      process.env.DSH_HOME,
+      'sessions',
+      escapeWorkspacePath(realWorkspace),
+      catalogSessionId,
+    );
+    mkdirSync(catalogSessionDir, { recursive: true });
+    const catalogLogFile = path.join(catalogSessionDir, 'session.v4.jsonl.zstd');
+    writeZstdJsonlLog(catalogLogFile, [
+      { type: 'session', id: 'session-root-catalog', cwd: realWorkspace },
+      {
+        type: 'subagent/catalog',
+        time: 1793468200000,
+        data: { version: 3, childId: 'child-researcher', childCreatedAt: 1793468199000, mode: 'continuable', label: '证据与数字复算', name: 'researcher' },
+      },
+      {
+        type: 'subagent/catalog',
+        time: 1793468201000,
+        data: { version: 3, childId: 'child-builder', childCreatedAt: 1793468200500, mode: 'continuable', label: '实现 host 半侧', name: 'builder' },
+      },
+      { type: 'team/mode', time: 1793468202000, data: { enabled: true } },
+      {
+        type: 'team/task',
+        time: 1793468203000,
+        data: { version: 2, teamId: 'team-catalog', task: { id: 'task-cat-1', revision: 1, subject: 'catalog owned', description: '', status: 'in_progress', ownerId: 'session-researcher', ownerName: 'researcher', blockedBy: [], writeScopes: ['research/'] } },
+      },
+      {
+        type: 'team/task',
+        time: 1793468204000,
+        data: { version: 2, teamId: 'team-catalog', task: { id: 'task-cat-2', revision: 1, subject: 'catalog unowned', description: '', status: 'pending', blockedBy: [], writeScopes: [] } },
+      },
+      {
+        type: 'team/task',
+        time: 1793468205000,
+        data: { version: 2, teamId: 'team-catalog', task: { id: 'task-cat-3', revision: 1, subject: 'claimed then released', description: '', status: 'pending', ownerId: 'session-builder', ownerName: 'builder', blockedBy: [], writeScopes: ['plugin/'] } },
+      },
+      {
+        type: 'team/task',
+        time: 1793468206000,
+        data: { version: 2, teamId: 'team-catalog', task: { id: 'task-cat-3', revision: 2, subject: 'claimed then released', description: '', status: 'pending', blockedBy: [], writeScopes: ['plugin/'] } },
+      },
+      {
+        type: 'team/message/queued',
+        time: 1793468207000,
+        data: { version: 2, teamId: 'team-catalog', message: { id: 'message-dup', senderId: 'session-lead', senderName: 'lead', targetId: catalogSessionId, content: [{ type: 'text', text: 'one enqueue' }] } },
+      },
+      {
+        type: 'team/message/queued',
+        time: 1793468208000,
+        data: { version: 2, teamId: 'team-catalog', message: { id: 'message-dup', senderId: 'session-lead', senderName: 'lead', targetId: catalogSessionId, content: [{ type: 'text', text: 'one enqueue' }] } },
+      },
+      {
+        type: 'team/message/delivered',
+        time: 1793468209000,
+        data: { version: 2, teamId: 'team-catalog', messageId: 'message-dup', targetId: catalogSessionId },
+      },
+    ]);
+    const catalogLogBytesBefore = readFileSync(catalogLogFile);
+    result = await call({ handler: teamBoardRoute, url: teamBoardUrl(workspace, catalogSessionId) });
+    assert.equal(result.status, 200);
+    assert.equal(result.json.exists, true);
+    assert.equal(result.json.teamMode, true, 'team/mode{enabled:true} must surface teamMode=true');
+    assert.equal(result.json.members.length, 2, 'catalog v3 entries must become members');
+    assert.deepEqual(
+      result.json.members.map((member) => ({ id: member.id, name: member.name, phase: member.phase, source: member.source })),
+      [
+        { id: 'child-researcher', name: 'researcher', phase: 'active', source: 'catalog' },
+        { id: 'child-builder', name: 'builder', phase: 'active', source: 'catalog' },
+      ],
+      'members must project childId/name and phase=active from the catalog',
+    );
+    assert.equal(
+      result.json.members.find((member) => member.id === 'child-researcher').description,
+      '证据与数字复算',
+      'the catalog label must become the member description',
+    );
+    const catOwned = result.json.tasks.find((task) => task.id === 'task-cat-1');
+    assert.equal(catOwned.ownerName, 'researcher', 'task ownerName must render the frozen agent path');
+    const catUnowned = result.json.tasks.find((task) => task.id === 'task-cat-2');
+    assert.equal(catUnowned.ownerName, null, 'a task without ownerId must stay unassigned');
+    const catReleased = result.json.tasks.find((task) => task.id === 'task-cat-3');
+    assert.equal(catReleased.revision, 2, 'the released revision must win');
+    assert.equal(catReleased.ownerName, null, 'release (no ownerId) must clear the prior ownerName');
+    assert.equal(result.json.messages.queued, 1, 'a duplicate queued id must be counted once');
+    assert.equal(result.json.messages.delivered, 1);
+    assert.equal(result.json.messages.pending, 0);
+    assert.equal(result.json.messages.items.length, 0);
+    assert.ok(readFileSync(catalogLogFile).equals(catalogLogBytesBefore), 'team-board GET must not modify the catalog log');
+    pass('team-board feeds members from subagent/catalog v3, honors team/mode and clears released owners');
+
+    // team/mode{enabled:false}: members still come from the catalog, and the
+    // panel can tell Team mode is off (it renders pending as a dash).
+    const offSessionId = 'session-bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
+    const offSessionDir = path.join(
+      process.env.DSH_HOME,
+      'sessions',
+      escapeWorkspacePath(realWorkspace),
+      offSessionId,
+    );
+    mkdirSync(offSessionDir, { recursive: true });
+    writeZstdJsonlLog(path.join(offSessionDir, 'session.v4.jsonl.zstd'), [
+      { type: 'session', id: 'session-root-off', cwd: realWorkspace },
+      {
+        type: 'subagent/catalog',
+        time: 1793468300000,
+        data: { version: 3, childId: 'child-only', childCreatedAt: 1793468299000, mode: 'continuable', label: '只读审计', name: 'auditor' },
+      },
+      { type: 'team/mode', time: 1793468301000, data: { enabled: false } },
+    ]);
+    result = await call({ handler: teamBoardRoute, url: teamBoardUrl(workspace, offSessionId) });
+    assert.equal(result.status, 200);
+    assert.equal(result.json.exists, true);
+    assert.equal(result.json.teamMode, false, 'team/mode{enabled:false} must surface teamMode=false');
+    assert.equal(result.json.members.length, 1, 'members must still come from the catalog while Team mode is off');
+    assert.equal(result.json.members[0].source, 'catalog');
+    assert.equal(result.json.members[0].name, 'auditor');
+    assert.deepEqual(result.json.tasks, []);
+    pass('team-board keeps catalog members and reports teamMode=false when Team mode is off');
+
     result = await call({
       handler: teamBoardRoute,
       url: teamBoardUrl(workspace, teamSessionId.slice('session-'.length)),
@@ -889,10 +1015,231 @@ try {
     pass('team-board rejects missing/invalid session, bad cwd, non-GET and cross-origin with 400/405/403');
   }
 
+  // ---- install route: kickoff auto-install ----
+  const installRoute = routes.get('/plugins/dsh-project-supervisor/install');
+  assert.ok(installRoute, 'install route must be registered');
+  assert.equal(installRoute.kind, 'exact');
+  assert.equal(installRoute.path, '/plugins/dsh-project-supervisor/install');
+  assert.equal(typeof installRoute.handler, 'function');
+  pass('host half registers the exact install route');
+
+  const installUrl = '/plugins/dsh-project-supervisor/install';
+  const installPost = (cwd, extra = {}) =>
+    call({
+      handler: installRoute,
+      method: 'POST',
+      url: installUrl,
+      origin: 'http://127.0.0.1:3080',
+      body: JSON.stringify({ cwd, ...extra }),
+    });
+
+  // ---- resolveKitRoot: the four kit layouts ----
+  delete process.env.DSH_SUPERVISOR_KIT;
+  const kitsRoot = path.join(root, 'kit-layouts');
+  const writeKit = (dir, version, script = '') => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'VERSION'), version + '\n', 'utf8');
+    writeFileSync(path.join(dir, 'install-supervisor.mjs'), script, 'utf8');
+    return dir;
+  };
+
+  // 1) <pluginDir>/kit (public repo root)
+  const layoutPluginKit = path.join(kitsRoot, 'a', 'plugin', 'dsh-project-supervisor');
+  const layoutKitDir = writeKit(path.join(layoutPluginKit, 'kit'), '1.0.0');
+  assert.equal(resolveKitRoot(layoutPluginKit), layoutKitDir);
+
+  // 2) <pluginDir>/../.. (share bundle kit/plugin/...)
+  const layoutShareRoot = path.join(kitsRoot, 'b');
+  const layoutSharePlugin = path.join(layoutShareRoot, 'kit', 'plugin', 'dsh-project-supervisor');
+  mkdirSync(layoutSharePlugin, { recursive: true });
+  const layoutShareKit = writeKit(path.join(layoutShareRoot, 'kit'), '2.0.0');
+  assert.equal(resolveKitRoot(layoutSharePlugin), layoutShareKit);
+
+  // 3) <pluginDir>/../../setup (source workspace)
+  const layoutSourceRoot = path.join(kitsRoot, 'c');
+  const layoutSourcePlugin = path.join(layoutSourceRoot, 'plugin', 'dsh-project-supervisor');
+  mkdirSync(layoutSourcePlugin, { recursive: true });
+  writeKit(path.join(layoutSourceRoot, 'setup'), '3.0.0');
+  assert.equal(resolveKitRoot(layoutSourcePlugin), path.join(layoutSourceRoot, 'setup'));
+  pass('resolveKitRoot finds <pluginDir>/kit, ../.. and ../../setup layouts');
+
+  // 4) no candidate (and a kit missing VERSION does not count)
+  const layoutNone = path.join(kitsRoot, 'd', 'plugin', 'dsh-project-supervisor');
+  mkdirSync(path.join(layoutNone, 'kit'), { recursive: true });
+  writeFileSync(path.join(layoutNone, 'kit', 'install-supervisor.mjs'), '', 'utf8');
+  assert.equal(resolveKitRoot(layoutNone), null, 'a kit without VERSION must not count');
+  pass('resolveKitRoot returns null when no candidate has installer + VERSION');
+
+  // ---- fake kit sources (DSH_SUPERVISOR_KIT) ----
+  const fakeKitScript = [
+    "import fs from 'node:fs';",
+    "import path from 'node:path';",
+    'const target = process.argv[2];',
+    "const version = fs.readFileSync(path.join(process.cwd(), 'VERSION'), 'utf8').trim();",
+    "fs.mkdirSync(path.join(target, '.dsh'), { recursive: true });",
+    "fs.writeFileSync(path.join(target, '.dsh', 'supervisor-kit.json'), JSON.stringify({ name: 'project-supervisor-kit', version, installer: 'install-supervisor.mjs' }, null, 2) + '\\n');",
+    "fs.writeFileSync(path.join(target, '.dsh', 'install-args.json'), JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd() }) + '\\n');",
+    "const agents = path.join(target, 'AGENTS.md');",
+    "const rules = '# 项目主管作业规则（本工作区）\\n';",
+    'if (!fs.existsSync(agents)) fs.writeFileSync(agents, rules);',
+    "else fs.writeFileSync(path.join(target, 'AGENTS.supervisor.md'), rules);",
+    "console.log('fake kit installed v' + version);",
+  ].join('\n');
+  const failKitScript = ["console.error('fake installer failed');", 'process.exit(1);'].join('\n');
+  const fakeKit = writeKit(path.join(root, 'fake-kit'), '9.9.9', fakeKitScript);
+  const fakeFailKit = writeKit(path.join(root, 'fake-fail-kit'), '0.0.1', failKitScript);
+
+  // DSH_SUPERVISOR_KIT wins over every layout candidate.
+  process.env.DSH_SUPERVISOR_KIT = fakeKit;
+  assert.equal(resolveKitRoot(layoutSourcePlugin), fakeKit, 'DSH_SUPERVISOR_KIT must take precedence');
+  pass('resolveKitRoot prefers DSH_SUPERVISOR_KIT over the layout candidates');
+
+  // ---- /install protocol errors ----
+  result = await call({ handler: installRoute, method: 'GET', url: installUrl });
+  assert.equal(result.status, 405);
+  assert.equal(result.json.error, 'method-not-allowed');
+  result = await call({
+    handler: installRoute,
+    method: 'POST',
+    url: installUrl,
+    origin: 'http://evil.example',
+    body: JSON.stringify({ cwd: root }),
+  });
+  assert.equal(result.status, 403);
+  assert.equal(result.json.error, 'forbidden');
+  pass('/install rejects non-POST (405) and cross-origin (403)');
+
+  const installWs = realpathSync(mkdirSync(path.join(root, 'install-ws'), { recursive: true }));
+  const mergeWs = realpathSync(mkdirSync(path.join(root, 'merge-ws'), { recursive: true }));
+  const alreadyWs = realpathSync(mkdirSync(path.join(root, 'already-ws'), { recursive: true }));
+  const failWs = realpathSync(mkdirSync(path.join(root, 'fail-ws'), { recursive: true }));
+  const spawnFailWs = realpathSync(mkdirSync(path.join(root, 'spawn-fail-ws'), { recursive: true }));
+  writeFileSync(path.join(mergeWs, 'AGENTS.md'), '# 我的项目规则\n只写业务说明。\n', 'utf8');
+  mkdirSync(path.join(alreadyWs, '.dsh'), { recursive: true });
+  writeFileSync(
+    path.join(alreadyWs, '.dsh', 'supervisor-kit.json'),
+    JSON.stringify({ name: 'project-supervisor-kit', version: '1.2.3', installer: 'install-supervisor.mjs' }) + '\n',
+    'utf8',
+  );
+
+  result = await installPost('relative/path');
+  assert.equal(result.status, 400);
+  assert.equal(result.json.error, 'invalid-cwd');
+  result = await installPost('/etc');
+  assert.equal(result.status, 400);
+  assert.equal(result.json.error, 'invalid-cwd');
+  result = await installPost(undefined);
+  assert.equal(result.status, 400);
+  assert.equal(result.json.error, 'invalid-cwd');
+  pass('/install rejects relative, outside-home and missing cwd with 400 invalid-cwd');
+
+  result = await call({
+    handler: installRoute,
+    method: 'POST',
+    url: installUrl,
+    origin: 'http://127.0.0.1:3080',
+    body: JSON.stringify({ cwd: installWs, pad: 'x'.repeat(9000) }),
+  });
+  assert.equal(result.status, 413);
+  assert.equal(result.json.error, 'body-too-large');
+  pass('/install rejects an oversized body with 413');
+
+  // No kit source at all: an isolated copy of index.js whose layout candidates
+  // (and env) are empty can never discover a kit.
+  delete process.env.DSH_SUPERVISOR_KIT;
+  const isolatedRoot = path.join(root, 'no-kit');
+  const isolatedPluginDir = path.join(isolatedRoot, 'plugin', 'dsh-project-supervisor');
+  mkdirSync(isolatedPluginDir, { recursive: true });
+  copyFileSync(new URL('../index.js', import.meta.url), path.join(isolatedPluginDir, 'index.js'));
+  const isolated = await import(pathToFileURL(path.join(isolatedPluginDir, 'index.js')).href);
+  const isolatedRoutes = new Map();
+  isolated.apply({
+    get() {
+      return undefined;
+    },
+    webServer: {
+      register(value) {
+        isolatedRoutes.set(value.path, value);
+        return () => {};
+      },
+    },
+    effect(fn) {
+      return fn();
+    },
+  });
+  const isolatedInstall = isolatedRoutes.get('/plugins/dsh-project-supervisor/install');
+  assert.ok(isolatedInstall, 'an isolated plugin copy must still register the install route');
+  result = await call({ handler: isolatedInstall, method: 'POST', url: installUrl, origin: 'http://127.0.0.1:3080', body: JSON.stringify({ cwd: installWs }) });
+  assert.equal(result.status, 200);
+  assert.equal(result.json.ok, false);
+  assert.equal(result.json.error, 'kit-source-not-found');
+  assert.equal(existsSync(path.join(installWs, '.dsh', 'supervisor-kit.json')), false);
+  pass('/install reports kit-source-not-found (and never spawns) when no kit exists');
+
+  // ---- /install with a fake kit ----
+  process.env.DSH_SUPERVISOR_KIT = fakeKit;
+  result = await installPost(installWs);
+  assert.equal(result.status, 200);
+  assert.equal(result.json.ok, true);
+  assert.equal(result.json.installed, true);
+  assert.equal(result.json.alreadyInstalled, false);
+  assert.equal(result.json.version, '9.9.9');
+  assert.equal(result.json.needsMerge, false);
+  assert.ok(result.json.log.includes('fake kit installed'), 'log must carry the installer output');
+  const marker = JSON.parse(readFileSync(path.join(installWs, '.dsh', 'supervisor-kit.json'), 'utf8'));
+  assert.equal(marker.version, '9.9.9', 'the installer must have written the marker');
+  assert.ok(readFileSync(path.join(installWs, 'AGENTS.md'), 'utf8').startsWith('# 项目主管作业规则（本工作区）'));
+  const installArgs = JSON.parse(readFileSync(path.join(installWs, '.dsh', 'install-args.json'), 'utf8'));
+  assert.deepEqual(installArgs.argv, [installWs, '--with-research', '--with-setup'], 'fixed installer args (no --force)');
+  assert.equal(realpathSync(installArgs.cwd), realpathSync(fakeKit), 'the installer must run with cwd = kit root');
+  pass('/install runs the fake installer with fixed args and reports version 9.9.9');
+
+  result = await installPost(mergeWs);
+  assert.equal(result.status, 200);
+  assert.equal(result.json.ok, true);
+  assert.equal(result.json.installed, true);
+  assert.equal(result.json.needsMerge, true, 'an existing non-supervisor AGENTS.md must ask for a merge');
+  assert.ok(existsSync(path.join(mergeWs, 'AGENTS.supervisor.md')), 'the installer writes AGENTS.supervisor.md for merging');
+  assert.ok(readFileSync(path.join(mergeWs, 'AGENTS.md'), 'utf8').startsWith('# 我的项目规则'), 'the user AGENTS.md must stay untouched');
+  pass('/install reports needsMerge when the target already has a non-supervisor AGENTS.md');
+
+  result = await installPost(alreadyWs);
+  assert.equal(result.status, 200);
+  assert.equal(result.json.ok, true);
+  assert.equal(result.json.installed, false);
+  assert.equal(result.json.alreadyInstalled, true);
+  assert.equal(result.json.version, '1.2.3');
+  assert.equal(result.json.needsMerge, false);
+  assert.equal(existsSync(path.join(alreadyWs, '.dsh', 'install-args.json')), false, 'already installed must not spawn');
+  pass('/install reports alreadyInstalled from the marker without spawning');
+
+  process.env.DSH_SUPERVISOR_KIT = fakeKit;
+  process.env.DSH_NODE_EXECUTABLE = path.join(root, 'missing-node-binary');
+  result = await installPost(spawnFailWs);
+  assert.equal(result.status, 200);
+  assert.equal(result.json.ok, false);
+  assert.equal(result.json.error, 'install-spawn-failed');
+  delete process.env.DSH_NODE_EXECUTABLE;
+  pass('/install answers install-spawn-failed when the node binary cannot be spawned');
+
+  process.env.DSH_SUPERVISOR_KIT = fakeFailKit;
+  result = await installPost(failWs);
+  assert.equal(result.status, 200);
+  assert.equal(result.json.ok, false);
+  assert.equal(result.json.error, 'install-failed');
+  assert.ok(result.json.log.includes('fake installer failed'), 'install-failed must carry the installer stderr');
+  assert.equal(existsSync(path.join(failWs, '.dsh', 'supervisor-kit.json')), false);
+  pass('/install answers install-failed (with log) when the installer exits non-zero');
+  delete process.env.DSH_SUPERVISOR_KIT;
+
   console.log('\nPASS host smoke: ' + passed + ' checks' + (skipped ? ' (' + skipped + ' skipped on this Node)' : ''));
 } finally {
   process.env.HOME = HOME_BACKUP;
   if (DSH_HOME_BACKUP === undefined) delete process.env.DSH_HOME;
   else process.env.DSH_HOME = DSH_HOME_BACKUP;
+  if (KIT_ENV_BACKUP === undefined) delete process.env.DSH_SUPERVISOR_KIT;
+  else process.env.DSH_SUPERVISOR_KIT = KIT_ENV_BACKUP;
+  if (NODE_ENV_BACKUP === undefined) delete process.env.DSH_NODE_EXECUTABLE;
+  else process.env.DSH_NODE_EXECUTABLE = NODE_ENV_BACKUP;
   rmSync(root, { recursive: true, force: true });
 }

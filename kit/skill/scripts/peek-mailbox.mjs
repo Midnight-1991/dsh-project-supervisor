@@ -3,12 +3,14 @@
  * peek-mailbox.mjs — 主管只读「邮件箱」窥视工具（Auto Work P0-3）
  *
  * 从一个 DSH 会话日志（session.v4.jsonl.zstd，多帧 zstd JSONL）中只读解析：
- *   1) Agent Teams 消息事件，对 `team/message/queued` − `team/message/delivered`
- *      求差，列出「排队中（queued 但未 delivered）」的 Team 消息内容；
- *   2) `agent/inbox/spliced` 事件回放 Agent 的 next-turn / next-step inbox
+ *   1)【主用途】`agent/inbox/spliced` 事件回放 Agent 的 next-turn / next-step inbox
  *      （`state[target] = state[target].toSpliced(start ?? 0, removedCount ?? 0, ...inserted)`），
  *      列出「运行中用户排队发送、尚未投递」的用户消息（`message.source.kind === 'user'`）。
- *      这是 T24 针对「运行中主管没读排队发送的用户消息」的补齐；Team 消息仍走上面的差集，不重复计入。
+ *      DSH 0.2.2-rc.5 起用户排队消息走这条路径，这是每 tick 真正要看的东西。
+ *   2)【历史兼容】Agent Teams 消息事件，对 `team/message/queued` − `team/message/delivered`
+ *      求差，列出「排队中（queued 但未 delivered）」的 Team 消息。rc.5 已不再写
+ *      `team/message/*`（消息直投目标 inbox），只有 0.2.2-rc.1 及更早的旧会话日志才有；
+ *      保留解析只为读旧日志，新会话差集恒 0，旧队列表也不会再自动派发。
  *
  * 契约（见 .dsh/auto-work/brief-T3-mailbox.md；T24 扩展见任务板 task-24）：
  *   node peek-mailbox.mjs [--json] [--limit N] [--session <id>] [--cwd <path>] [--self-test]
@@ -57,35 +59,35 @@ const SECRET_RULES = [
   [/\bAIza[0-9A-Za-z_-]{30,}/g, '[REDACTED]'],
 ];
 
-const HELP = `peek-mailbox.mjs — 只读查看 Team 消息 + 用户「排队发送」消息（不打断在跑会话）
+const HELP = `peek-mailbox.mjs — 只读查看用户「排队发送」消息（Team 消息为历史兼容；不打断在跑会话）
 
 用法：
   node peek-mailbox.mjs [选项]
 
 选项：
   --json             以 JSON 输出：{ok, sessionId, path, queued, delivered, pending, items, userPending}
-                     items[i] = {id, senderName, targetId, direction, queuedAt, preview}（Team 未投递消息）
                      userPending = {nextTurn:[...], nextStep:[...], nextTurnCount, nextStepCount}
-                     用户项 = {id, queuedAt, target, source:'user', preview}
+                     用户项 = {id, queuedAt, target, source:'user', preview}   ← 主用途
+                     items[i] = {id, senderName, targetId, direction, queuedAt, preview}（Team 未投递消息，历史兼容）
   --limit N          每类最多输出 N 条 pending（默认 ${DEFAULT_LIMIT}；Team items 与 userPending 的
                      nextTurn/nextStep 各自最多 N 条；JSON 的计数仍是全量）
   --session <id>     指定会话 id；可带或不带 "session-" 前缀
   --cwd <path>       按工作区目录定位该目录下最新会话（仅当 --session/env 都未命中时使用）
-  --self-test        离线自测：在 os.tmpdir() 生成多帧 zstd fixture（含 Team 消息、agent/inbox/spliced
-                     回放序列与截断尾帧），断言差分/回放/脱敏/JSON 形状且全程只读；
+  --self-test        离线自测：在 os.tmpdir() 生成多帧 zstd fixture（含 agent/inbox/spliced 回放序列、
+                     历史 Team 消息与截断尾帧），断言回放/差分/脱敏/JSON 形状且全程只读；
                      Node 无 zstd 时打印 SKIP 并 exit 0
   -h, --help         显示本帮助
 
 输出（文本模式）：
   mailbox peek (read-only) — session <id>
-  queued N · delivered M · pending P
-  [Team pending 明细]
-  pending user prompts (next-turn N, next-step M):
+  queued N · delivered M · pending P            ← Team 差集（rc.5 起恒 0，仅旧日志有值）
+  [Team pending 明细]                            ← 同上，历史兼容
+  pending user prompts (next-turn N, next-step M):   ← 主用途：用户排队发送、尚未投递
   - [HH:mm:ss] <预览>        ← 运行中用户排队发送、尚未投递的消息（预览 ≤${PREVIEW_LIMIT} 字、单行）
   无用户排队时输出：pending user prompts: 0
 
 脱敏：预览中的 sk-… / ghp_… / AKIA… / xox[bap]-… 等明显密钥会被替换为 sk-*** / [REDACTED]，
-      不会打印完整密钥；Team 消息与用户排队消息的预览都适用。
+      不会打印完整密钥；用户排队消息与 Team 消息的预览都适用。
 
 会话定位优先级：--session > 环境变量 DSH_SESSION_ID > --cwd 对应目录最新会话
                   > $DSH_HOME/sessions/*/ 下全局最新会话（会打印 warning 说明推测依据）
@@ -385,7 +387,7 @@ function createLineReader(onLine) {
   };
 }
 
-/** 事件收集器：边解压边解析，只保留会话元信息与 Team 消息事件。 */
+/** 事件收集器：边解压边解析，只保留会话元信息、inbox 回放与（历史）Team 消息事件。 */
 function createEventCollector() {
   const state = {
     session: { id: null, cwd: null },

@@ -2,7 +2,7 @@
 
 > 用途：主管派发前先查名册；有匹配的 inactive 成员就 `send_message` 唤醒，不新 spawn。
 > 位置约定：`.dsh/team-roster.md`（每个工作区一份；安装器只补缺失、从不覆盖）。
-> 名额上限：DSH 包默认 `maxMembers=16`；本机 profile 若另设则以 profile 为准。roster 只增不减，请按角色规划席位。
+> 名额上限：并发 `subagent.maxActiveSubagents`（本机 16）、嵌套 `maxDepth`（本机 3）；旧的 `agent-team` 成员数上限键已移除。roster 只增不减，请按角色规划席位。
 
 | 席位 | 成员名（kebab-case） | 职责边界 | 允许写范围 | 最近任务 | 唤醒前必读 | 健康检查句 |
 |---|---|---|---|---|---|---|
@@ -19,5 +19,5 @@
 1. 读本名册 → 2. `list_agents` 看真实可用性 → 3. `send_message` 粘贴 warm-start 模板（`templates/wake-brief.md`）→ 4. 收到「对齐摘要」并主管确认后再派活。
 
 ## 维护
-- 成员不可重命名/删除；失败成员占坑直到会话结束。席位按项目长期角色规划。
+- 成员不可重命名/删除（子智能体无删除 API）；失败成员占坑直到会话结束。席位按项目长期角色规划。
 - 每完成一轮，在 `.dsh/team-ledger.md` 记一笔；同成员连续 3 次任务或规则大改后先做版本重对齐。

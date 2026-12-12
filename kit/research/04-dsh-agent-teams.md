@@ -1,5 +1,7 @@
 # 研究④：DSH 对话框/团队语义（本机文档核实）
 
+> 2026-12-11 注：本文为 0.2.0-rc.2 快照，**其 teammate/`spawn_teammate`/`maxMembers` 语义已被 DSH 0.2.2-rc.5 取代**（teammate 并入 subagent、旧工具与上限键已移除）；现行语义见 `AGENTS.md`/`SKILL.md` 与 `research/DECISIONS.md` D-new，正文仅存历史。
+
 本机 DSH 版本 `0.2.0-rc.2`（`~/.npm/_npx/<npx-hash>/node_modules/@deepseek-ai/dsh/package.json`）；当前 web profile 的 `package.json:21` 已启用 `@deepseek-ai/dsh-experimental-agent-team-profile`，即本工作区「项目主管 + Agent Teams」正是该机制的官方入口。下文结论均据本机安装包 README 与代码/文件抽查，非外部资料。
 
 > 事实快照：2026-10-24（DSH 0.2.0-rc.2）。DSH 升级后版本号与源码行号都会变化，复检用 `setup/verify-facts.sh`。
