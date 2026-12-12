@@ -128,6 +128,8 @@ check_sync_temp() {
   printf '# kit 中多余文件应被同步删除\n' >"$ws/setup/skill/templates/stale-extra.md" || return 1
   printf '\n// drift\n' >>"$ws/setup/skill/scripts/peek-mailbox.mjs" || return 1
   printf '# kit 中多余脚本应被同步删除\n' >"$ws/setup/skill/scripts/stale-extra.mjs" || return 1
+  printf '\n<!-- drift -->\n' >>"$ws/setup/skill/references/tools.md" || return 1
+  printf '# kit 中多余引用应被同步删除\n' >"$ws/setup/skill/references/stale-extra.md" || return 1
   cp "$ROOT/.dsh/skills/improving-prompts/SKILL.md" "$ws/setup/skill-improving-prompts/SKILL.md" || return 1
   printf '\n<!-- drift -->\n' >>"$ws/setup/skill-improving-prompts/references/diagnosis.md" || return 1
   printf '# kit 中多余文件应被同步删除\n' >"$ws/setup/skill-improving-prompts/references/stale-extra.md" || return 1
@@ -169,6 +171,16 @@ check_sync_temp() {
   node --check "$ws/setup/skill/scripts/peek-mailbox.mjs" || return 1
   [ ! -e "$ws/setup/skill/scripts/stale-extra.mjs" ] || return 1
   grep -q '^已删除.*skill/scripts/stale-extra.mjs' "$LOG_DIR/sync-first.log" || return 1
+  # 主管技能 references/：kit 含 9 个、非空、与源逐字节一致；多余引用已删除
+  [ -d "$ws/setup/skill/references" ] || return 1
+  [ "$(find "$ws/setup/skill/references" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')" = "9" ] || return 1
+  for ref in auto-work-economy.md auto-work.md beginner-guard.md dispatch-command.md prompt-polish.md rationale.md requirement-interview.md team-reuse.md tools.md; do
+    [ -s "$ws/setup/skill/references/$ref" ] || return 1
+    cmp -s "$ROOT/.dsh/skills/project-supervisor/references/$ref" \
+      "$ws/setup/skill/references/$ref" || return 1
+  done
+  [ ! -e "$ws/setup/skill/references/stale-extra.md" ] || return 1
+  grep -q '^已删除.*skill/references/stale-extra.md' "$LOG_DIR/sync-first.log" || return 1
   # 缺文件必须显式失败（不得静默跳过 scripts）
   mv "$ws/.dsh/skills/project-supervisor/scripts/peek-mailbox.mjs" "$TMP/peek-mailbox.moved.mjs" || return 1
   if bash "$ws/setup/sync-kit.sh" >"$LOG_DIR/sync-missing-script.log" 2>&1; then return 1; fi
@@ -200,6 +212,16 @@ check_sync_temp() {
   if bash "$ws/setup/sync-kit.sh" --check >"$LOG_DIR/sync-check-script-drift.log" 2>&1; then return 1; fi
   grep -q '^漂移    setup/skill/scripts/peek-mailbox.mjs' "$LOG_DIR/sync-check-script-drift.log" || return 1
   bash "$ws/setup/sync-kit.sh" >/dev/null 2>&1 || return 1
+  # --check 必须覆盖主管技能 references：制造引用漂移 + 多余引用 → exit 1 且分别报「漂移」，同步后删除多余引用并恢复一致
+  printf '\n<!-- drift -->\n' >>"$ws/setup/skill/references/rationale.md" || return 1
+  printf '# kit 中多余引用应被同步删除\n' >"$ws/setup/skill/references/stale-check.md" || return 1
+  if bash "$ws/setup/sync-kit.sh" --check >"$LOG_DIR/sync-check-reference-drift.log" 2>&1; then return 1; fi
+  grep -q '^漂移    setup/skill/references/rationale.md' "$LOG_DIR/sync-check-reference-drift.log" || return 1
+  grep -q '^漂移    setup/skill/references/stale-check.md（kit 中多余文件，应删除）' \
+    "$LOG_DIR/sync-check-reference-drift.log" || return 1
+  bash "$ws/setup/sync-kit.sh" >"$LOG_DIR/sync-reference-clean.log" 2>&1 || return 1
+  grep -q '^已删除  setup/skill/references/stale-check.md' "$LOG_DIR/sync-reference-clean.log" || return 1
+  [ ! -e "$ws/setup/skill/references/stale-check.md" ] || return 1
   bash "$ws/setup/sync-kit.sh" --check >"$LOG_DIR/sync-check.log" 2>&1 || return 1
   grep -q '结果: 全部一致' "$LOG_DIR/sync-check.log" || return 1
 
@@ -480,6 +502,8 @@ skill/templates/wake-brief.md
 skill/templates/auto-work-queue.md
 skill/templates/handoff.md
 skill/scripts/peek-mailbox.mjs
+skill/references/tools.md
+skill/references/beginner-guard.md
 skill-improving-prompts/SKILL.md
 skill-improving-prompts/LICENSE
 skill-improving-prompts/references/diagnosis.md
@@ -504,11 +528,12 @@ EOF
   # 完整技能目录数量与合规文件内容
   [ "$(find "$pkg/skill-improving-prompts/references" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')" = "14" ] || return 1
   [ "$(find "$pkg/skill-improving-prompts/templates" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')" = "2" ] || return 1
-  # 主管技能目录：templates/ 七个模板 + scripts/ 只读脚本齐全且非空
+  # 主管技能目录：templates/ 七个模板 + scripts/ 只读脚本 + references/ 九个引用齐全且非空
   [ "$(find "$pkg/skill/templates" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')" = "7" ] || return 1
   for tpl in plan.md task-brief.md ledger.md review-gate.md wake-brief.md auto-work-queue.md handoff.md; do
     [ -s "$pkg/skill/templates/$tpl" ] || return 1
   done
+  [ "$(find "$pkg/skill/references" -maxdepth 1 -type f -name '*.md' | wc -l | tr -d ' ')" = "9" ] || return 1
   [ -s "$pkg/skill/scripts/peek-mailbox.mjs" ] || return 1
   [ -s "$pkg/skill/templates/handoff.md" ] || return 1
   [ -s "$pkg/supervisor-doctor.sh" ] || return 1

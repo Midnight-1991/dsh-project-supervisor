@@ -20,11 +20,12 @@
 #       · `setup/patches/team-permissions` → `patches/team-permissions`
 #       · 删除「分享给朋友」工作区专属行
 #       · 工程化维护里的 `cd setup ...` → `cd "$(dirname "$0")"   # 解压根目录`
-#   .dsh/skills/project-supervisor/           → setup/skill/
+#   .dsh/skills/project-supervisor/           → setup/skill/（完整技能目录：SKILL.md + templates/ + scripts/ + references/）
 #       · SKILL.md 转换 metadata.workspace → "*"（技能元数据指向任意工作区）
 #       · templates/ 逐字节复制（plan / task-brief / ledger / review-gate / wake-brief / auto-work-queue / handoff 七个模板）
-#       · scripts/ 逐字节复制（peek-mailbox.mjs：只读查看排队中的 Team 消息）
-#       · --check 逐文件比对，并检测 kit 中多余文件（正常同步会删除）
+#       · scripts/ 逐字节复制（peek-mailbox.mjs：用户排队消息（agent/inbox/spliced）为主，Team 消息为历史兼容）
+#       · references/ 逐字节复制（9 个 .md 细节教材；SKILL.md / AGENTS.md 的 references/ 指针都靠它落地）
+#       · --check 逐文件比对，并检测 kit 中多余文件（含 references/ 子目录；正常同步会删除）
 #   .dsh/skills/improving-prompts/          → setup/skill-improving-prompts/
 #       · SKILL.md 逐字节复制（技能本体，无工作区元数据）
 #       · LICENSE、references/（14 个 .md）、templates/（2 个 .md）逐字节复制
@@ -86,12 +87,25 @@ AGENTS_TAIL = (
 KIT_LINE = "KIT=<解压后的 project-supervisor-kit 目录>"
 MANUAL_CD = 'cd "$(dirname "$0")"   # 解压根目录'
 
-# 主管技能：源目录与 kit 副本都是完整技能目录（SKILL.md + templates/ 七个模板 + scripts/ 只读脚本）
+# 主管技能：源目录与 kit 副本都是完整技能目录（SKILL.md + templates/ 七个模板 + scripts/ 只读脚本 + references/）
 SUPERVISOR_SRC_REL = ".dsh/skills/project-supervisor"
 SUPERVISOR_KIT_REL = "setup/skill"
 SUPERVISOR_TEMPLATES = ("plan.md", "task-brief.md", "ledger.md", "review-gate.md",
                         "wake-brief.md", "auto-work-queue.md", "handoff.md")
 SUPERVISOR_SCRIPTS = ("peek-mailbox.mjs",)
+SUPERVISOR_REFERENCES = (
+    "auto-work-economy.md",
+    "auto-work.md",
+    "beginner-guard.md",
+    "dispatch-command.md",
+    "prompt-polish.md",
+    "rationale.md",
+    "requirement-interview.md",
+    "team-reuse.md",
+    "tools.md",
+)
+SUPERVISOR_REF_COUNT = 9
+assert len(SUPERVISOR_REFERENCES) == SUPERVISOR_REF_COUNT, "SUPERVISOR_REFERENCES 应为 9 个文件名"
 
 # 提示词润色技能：源目录与 kit 副本都是完整技能目录（SKILL.md + LICENSE + references/ + templates/）
 POLISH_SRC_REL = ".dsh/skills/improving-prompts"
@@ -321,7 +335,7 @@ def sync_global_polish():
 
 
 def supervisor_payloads():
-    """返回主管技能目录的 {相对路径: 目标字节}：SKILL.md 走转换，templates/ 与 scripts/ 逐字节复制。"""
+    """返回主管技能目录的 {相对路径: 目标字节}：SKILL.md 走转换，templates/、scripts/ 与 references/ 逐字节复制。"""
     src = root / SUPERVISOR_SRC_REL
     if not src.is_dir():
         die("找不到主管技能目录: " + SUPERVISOR_SRC_REL)
@@ -355,11 +369,26 @@ def supervisor_payloads():
         data = p.read_bytes()
         assert data.strip(), "主管技能脚本为空: " + rel
         payloads[rel] = data
+    ref_dir = src / "references"
+    if not ref_dir.is_dir():
+        die("找不到主管技能引用目录: " + SUPERVISOR_SRC_REL + "/references（SKILL/AGENTS 的细节指针会悬空）")
+    refs = sorted(p for p in ref_dir.glob("*.md") if p.is_file())
+    if len(refs) != SUPERVISOR_REF_COUNT:
+        die("references 应为 %d 个 .md，实际 %d 个" % (SUPERVISOR_REF_COUNT, len(refs)))
+    ref_names = [p.name for p in refs]
+    missing_refs = [name for name in SUPERVISOR_REFERENCES if name not in ref_names]
+    if missing_refs:
+        die("references 缺少必需文件: " + ", ".join(missing_refs))
+    for p in refs:
+        rel = "references/" + p.name
+        data = p.read_bytes()
+        assert data.strip(), "主管技能引用为空: " + rel
+        payloads[rel] = data
     return payloads
 
 
 def sync_supervisor_tree():
-    """同步主管技能目录到 kit；--check 逐文件比对并报告多余文件。"""
+    """同步主管技能目录到 kit；--check 逐文件比对并报告多余文件（references/ 子目录同样处理）。"""
     payloads = supervisor_payloads()
     dst_dir = setup / "skill"
     same = changed = drift = removed = 0
@@ -419,7 +448,7 @@ def sync_supervisor_tree():
 
 
 def sync_global_supervisor():
-    """把主管技能目录（SKILL.md + templates/ + scripts/）同步到 $DSH_HOME/skills/project-supervisor/，逐文件备份。"""
+    """把主管技能目录（SKILL.md + templates/ + scripts/ + references/）同步到 $DSH_HOME/skills/project-supervisor/，逐文件备份。"""
     payloads = supervisor_payloads()
     dst_dir = ds_home / "skills/project-supervisor"
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -512,7 +541,7 @@ def process(dst_rel, new_text, src_rel):
 
 
 def sync_global():
-    # 两个完整技能目录：主管技能（SKILL.md + templates/）+ 提示词润色技能，逐文件 .bak 备份
+    # 两个完整技能目录：主管技能（SKILL.md + templates/ + scripts/ + references/）+ 提示词润色技能，逐文件 .bak 备份
     sync_global_supervisor()
     sync_global_polish()
 
@@ -529,7 +558,7 @@ def main():
             die("源文件缺失: " + src_rel)
         process(dst_rel, fn(src.read_text(encoding="utf-8")), src_rel)
 
-    # 主管技能：整目录（SKILL.md 转换 workspace + templates/ 七个模板与 scripts/ 逐字节复制）
+    # 主管技能：整目录（SKILL.md 转换 workspace + templates/ 七个模板、scripts/ 只读脚本、references/ 九个引用逐字节复制）
     sync_supervisor_tree()
 
     # 提示词润色技能：整目录（SKILL.md + LICENSE + references/ + templates/）

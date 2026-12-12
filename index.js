@@ -22,10 +22,22 @@
 //        fixed sections (排队任务 / 阻塞 / 待回答的问题) for the panel's
 //        "auto work" card. Never writes: a GET must not mutate any file.
 //   GET  /plugins/dsh-project-supervisor/team-board?cwd=<abs>&session=<id>
-//        -> { ok, exists, sessionId, path, members, tasks, messages, updatedAt }
-//        Read-only view of the Lead session log's durable Team events (members,
-//        task board, queued-minus-delivered messages) for the panel's
-//        "team & tasks" card. Never writes.
+//        -> { ok, exists, sessionId, path, teamMode, members, tasks, messages, updatedAt }
+//        Read-only view of the Lead session log's durable team events
+//        (team/mode + subagent/catalog + team/task + 历史 team/member/message)
+//        for the panel's "team & tasks" card. Never writes.
+//   POST /plugins/dsh-project-supervisor/install
+//        -> { ok, installed, alreadyInstalled, version, needsMerge, log? }
+//        body: { cwd }
+//        The only mutating route. When <cwd>/.dsh/supervisor-kit.json is
+//        missing it runs the supervisor kit installer for that workspace
+//        (fixed args `--with-research --with-setup`, no --force) with
+//        shell:false, a 120s timeout and capped output. It never takes a kit
+//        path from the request: the source is discovered locally by
+//        resolveKitRoot(). Protocol errors use 405/403/400/413; install
+//        failures answer 200 with `{ ok:false, error }` so the panel can fall
+//        back to the bootstrap prompt (kit-source-not-found / install-failed /
+//        install-timeout / install-spawn-failed).
 //
 // The config lives at <workspace>/.dsh/supervisor.config.json and is read by
 // the supervisor rules at kickoff: "零基础保护" reads beginnerGuard,
@@ -43,17 +55,21 @@
 // - every failure path answers JSON / is swallowed so a bad workspace or a
 //   closed browser tab can never take the DSH process down;
 // - importing this module has no side effects.
+import { spawn } from 'node:child_process';
 import { promises as fs, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
 export const inject = ['webServer'];
 
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROUTE_PATH = '/plugins/dsh-project-supervisor/config';
 const MODELS_PATH = '/plugins/dsh-project-supervisor/models';
 const AUTO_WORK_PATH = '/plugins/dsh-project-supervisor/auto-work';
 const TEAM_BOARD_PATH = '/plugins/dsh-project-supervisor/team-board';
+const INSTALL_PATH = '/plugins/dsh-project-supervisor/install';
 const MODELS_CACHE_MS = 60_000;
 let modelsCache = { at: 0, routes: [] };
 const CONFIG_SEGMENTS = ['.dsh', 'supervisor.config.json'];
@@ -80,6 +96,21 @@ const TEAM_MAX_COMPRESSED_BYTES = 50 * 1024 * 1024;
 const TEAM_MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024;
 // zstd frame magic (little-endian 0xFD2FB528); splits concatenated frames.
 const ZSTD_FRAME_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
+// Supervisor kit install route: the kit source is discovered from the local
+// filesystem only (never from the request body), the installer gets a fixed
+// argument list, and a hung installer is killed instead of pinning the request.
+const KIT_INSTALLER_FILE = 'install-supervisor.mjs';
+const KIT_VERSION_FILE = 'VERSION';
+const KIT_MARKER_SEGMENTS = ['.dsh', 'supervisor-kit.json'];
+const SUPERVISOR_AGENTS_TITLE = '# 项目主管作业规则（本工作区）';
+const SUPERVISOR_AGENTS_MARKER = '<!-- dsh-project-supervisor -->';
+const SUPERVISOR_AGENTS_MERGE_FILE = 'AGENTS.supervisor.md';
+// Fixed installer arguments: research + setup, and deliberately no --force so
+// existing user files are never overwritten.
+const INSTALL_ARGS = ['--with-research', '--with-setup'];
+const INSTALL_TIMEOUT_MS = 120_000;
+const INSTALL_STREAM_MAX_BYTES = 16 * 1024;
+const INSTALL_LOG_TAIL_CHARS = 2000;
 
 const DISPATCH_MODES = ['efficiency', 'strict'];
 const MODEL_MODES = ['auto', 'manual'];
@@ -521,18 +552,22 @@ async function autoWorkHandler(req, res) {
   }
 }
 
-/* ========================================================================== *
- * Team board (read-only)
+/**
+ * Read the Lead's durable session events for the team board (read-only).
  *
- * GET /plugins/dsh-project-supervisor/team-board?cwd=<abs>&session=<id>
- * Parses the Lead's durable session log (multi-frame zstd JSONL) for the Team
- * domain events (team/member, team/task, team/message/queued|delivered). This
- * is the read-only equivalent of the `agentTeam` projection: members are the
- * last lifecycle snapshot, tasks keep the highest revision, and pending
- * messages are queued-minus-delivered, exactly like peek-mailbox.mjs.
+ * Sources, in the order the panel trusts them:
+ * - `team/mode`         : last value wins; `{enabled:boolean}` (rc.5 writes it).
+ * - `subagent/catalog`  : rc.5 v3 `{childId,name,mode,label}` -> members
+ *                         (v0/v1/v2 carry no `name` and are skipped).
+ * - `team/task`         : task board, highest revision wins; `ownerName` is the
+ *                         frozen agent path added by rc.5.
+ * - `team/member`       : historical lifecycle value (old Team builds); same id
+ *                         as a catalog member -> the member event wins.
+ * - `team/message/*`    : historical queued-minus-delivered mailbox.
+ *
  * Degradations (log missing, no zstd, truncated tail, too large) answer JSON
  * with empty/partial data and a warning instead of throwing.
- * ========================================================================== */
+ */
 
 /** Absolute $DSH_HOME (env wins, like the supervisor kit scripts). */
 function dshHomeDir() {
@@ -694,6 +729,7 @@ function createTeamEventCollector() {
   const state = {
     rootId: null,
     teamId: null,
+    teamMode: null,
     lineCount: 0,
     badLines: 0,
     queuedCount: 0,
@@ -712,6 +748,27 @@ function createTeamEventCollector() {
     const data = event.data;
     if (!data || typeof data !== 'object') return;
     if (state.teamId === null && typeof data.teamId === 'string') state.teamId = data.teamId;
+    if (event.type === 'team/mode') {
+      // Only written when the (root) user changes the switch: the last one wins.
+      state.teamMode = data.enabled === true;
+      return;
+    }
+    if (event.type === 'subagent/catalog') {
+      // rc.5 v3 catalog entry -> member. v0/v1/v2 have no `name` and are skipped.
+      if (typeof data.childId !== 'string' || !data.childId) return;
+      if (typeof data.name !== 'string' || !data.name) return;
+      if (state.members.has(data.childId)) return; // historical team/member wins
+      state.members.set(data.childId, {
+        id: data.childId,
+        name: data.name,
+        description: typeof data.label === 'string' ? data.label : '',
+        phase: 'active',
+        provider: '',
+        context: 'fresh',
+        source: 'catalog',
+      });
+      return;
+    }
     if (event.type === 'team/member') {
       const member = data.member;
       if (!member || typeof member.id !== 'string' || typeof member.name !== 'string') return;
@@ -723,6 +780,7 @@ function createTeamEventCollector() {
         phase: typeof member.phase === 'string' ? member.phase : prior ? prior.phase : 'active',
         provider: typeof member.provider === 'string' ? member.provider : prior ? prior.provider : '',
         context: member.context === 'fork' ? 'fork' : prior ? prior.context : 'fresh',
+        source: 'member',
       });
       return;
     }
@@ -732,14 +790,23 @@ function createTeamEventCollector() {
       const revision = Number(task.revision);
       const prior = state.tasks.get(task.id);
       if (prior && prior.revision >= revision) return; // highest revision wins
+      const ownerId = typeof task.ownerId === 'string' && task.ownerId ? task.ownerId : null;
       state.tasks.set(task.id, {
         id: task.id,
         revision,
         subject: typeof task.subject === 'string' ? task.subject : '',
         status: typeof task.status === 'string' ? task.status : 'pending',
-        ownerId: typeof task.ownerId === 'string' ? task.ownerId : null,
-        ownerName:
-          typeof task.ownerName === 'string' ? task.ownerName : prior ? prior.ownerName : null,
+        ownerId,
+        // rc.5 release/delete strips ownerId *and* ownerName together: keep an
+        // owner name only while an owner id exists. The prior value is kept
+        // solely for the legacy format that omitted `ownerName` entirely.
+        ownerName: ownerId
+          ? typeof task.ownerName === 'string'
+            ? task.ownerName
+            : prior
+              ? prior.ownerName
+              : null
+          : null,
         blockedBy: Array.isArray(task.blockedBy)
           ? task.blockedBy.filter((value) => typeof value === 'string').slice(0, 50)
           : [],
@@ -752,8 +819,8 @@ function createTeamEventCollector() {
     if (event.type === 'team/message/queued') {
       const message = data.message;
       if (!message || typeof message.id !== 'string') return;
-      state.queuedCount += 1;
       if (state.queued.has(message.id)) return; // first durable enqueue wins
+      state.queuedCount += 1;
       const timeMs = typeof event.time === 'number' ? event.time : Date.parse(String(event.time || ''));
       state.queued.set(message.id, {
         id: message.id,
@@ -790,7 +857,15 @@ function createTeamEventCollector() {
 
 /** Convert collector state into the public read-only team-board payload. */
 function buildTeamBoardPayload(state, location) {
-  const members = Array.from(state.members.values()).slice(0, TEAM_BOARD_MAX_ITEMS);
+  const members = Array.from(state.members.values()).slice(0, TEAM_BOARD_MAX_ITEMS).map((member) => ({
+    id: member.id,
+    name: member.name,
+    description: member.description,
+    phase: member.phase,
+    provider: member.provider,
+    context: member.context,
+    source: member.source === 'member' ? 'member' : 'catalog',
+  }));
   const memberNames = new Map(members.map((member) => [member.id, member.name]));
   const tasks = [];
   for (const task of state.tasks.values()) {
@@ -813,11 +888,15 @@ function buildTeamBoardPayload(state, location) {
   for (const item of state.queued.values()) {
     if (!state.deliveredIds.has(item.id)) pending.push(item);
   }
+  // Explicit switch value; before the first team/mode event a non-empty task
+  // board implies the Team mode was on (the projection does the same).
+  const teamMode = state.teamMode === null ? (tasks.length > 0 ? true : null) : state.teamMode;
   return {
     ok: true,
     exists: true,
     sessionId: location.sessionId,
     path: location.path,
+    teamMode,
     members,
     tasks,
     messages: {
@@ -837,6 +916,7 @@ function emptyTeamBoard(sessionId, warning, pathValue) {
     exists: false,
     sessionId,
     path: pathValue || null,
+    teamMode: null,
     members: [],
     tasks: [],
     messages: { queued: 0, delivered: 0, pending: 0, items: [] },
@@ -903,6 +983,232 @@ async function teamBoardHandler(req, res) {
     sendJson(res, 200, payload);
   } catch {
     sendJson(res, 200, emptyTeamBoard('', 'team-board-unavailable', null));
+  }
+}
+
+// ---- supervisor kit self-install ------------------------------------------
+
+/**
+ * Locate a local supervisor kit source, in precedence order:
+ *   1. `DSH_SUPERVISOR_KIT`
+ *   2. `<pluginDir>/kit`        (public repo root: kit/plugin/dsh-project-supervisor)
+ *   3. `<pluginDir>/../..`      (share bundle: kit/plugin/...)
+ *   4. `<pluginDir>/../../setup`(source workspace)
+ * A candidate only counts when it holds both the installer and VERSION (a kit
+ * without VERSION cannot report what it installed). Returns the first match or
+ * null. `pluginDir` is a test seam; production always uses this module's dir.
+ */
+export function resolveKitRoot(pluginDir = PLUGIN_DIR) {
+  const envRoot = typeof process.env.DSH_SUPERVISOR_KIT === 'string' ? process.env.DSH_SUPERVISOR_KIT.trim() : '';
+  const candidates = [];
+  if (envRoot) candidates.push(envRoot);
+  candidates.push(path.join(pluginDir, 'kit'), path.resolve(pluginDir, '../..'), path.resolve(pluginDir, '../../setup'));
+  for (const candidate of candidates) {
+    try {
+      if (!statSync(path.join(candidate, KIT_INSTALLER_FILE)).isFile()) continue;
+      if (!statSync(path.join(candidate, KIT_VERSION_FILE)).isFile()) continue;
+      return candidate;
+    } catch {
+      // missing/unreadable candidate: try the next source
+    }
+  }
+  return null;
+}
+
+/**
+ * Installed kit version from <workspace>/.dsh/supervisor-kit.json.
+ * null = no marker file (not installed); a corrupt marker still counts as
+ * installed and reports an empty version.
+ */
+async function readMarkerVersion(markerPath) {
+  try {
+    await fs.stat(markerPath);
+  } catch {
+    return null;
+  }
+  try {
+    const data = JSON.parse(await fs.readFile(markerPath, 'utf8'));
+    return data && typeof data.version === 'string' ? data.version.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * True when the workspace already had a non-supervisor AGENTS.md, so the
+ * installer wrote the rules to AGENTS.supervisor.md and the user must merge
+ * them by hand (the panel then copies the merge prompt instead of kickoff).
+ */
+async function needsAgentsMerge(target) {
+  const agentsPath = path.join(target, 'AGENTS.md');
+  let text;
+  try {
+    text = await fs.readFile(agentsPath, 'utf8');
+  } catch {
+    return false;
+  }
+  const normalized = text.replace(/^\uFEFF/, '');
+  const firstLine = (normalized.split(/\r?\n/, 1)[0] || '').trim();
+  if (firstLine.startsWith(SUPERVISOR_AGENTS_TITLE) || normalized.includes(SUPERVISOR_AGENTS_MARKER)) {
+    return false;
+  }
+  try {
+    return statSync(path.join(target, SUPERVISOR_AGENTS_MERGE_FILE)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Last `INSTALL_LOG_TAIL_CHARS` characters of a log blob. */
+function tailLog(text) {
+  const value = typeof text === 'string' ? text : '';
+  return value.length > INSTALL_LOG_TAIL_CHARS ? value.slice(-INSTALL_LOG_TAIL_CHARS) : value;
+}
+
+/**
+ * Run the kit installer for `target`, resolving (never rejecting) with:
+ *   { ok:true, log } | { ok:false, error, log }
+ * Never uses a shell, never inherits stdio, kills a hung installer with
+ * SIGKILL after INSTALL_TIMEOUT_MS, and caps each stream at 16KB.
+ */
+function runInstaller(kitRoot, target) {
+  return new Promise((resolve) => {
+    const node = process.env.DSH_NODE_EXECUTABLE || process.execPath;
+    const env = { ...process.env };
+    // Electron-run-as-node: the DSH host may itself be Electron.
+    if (process.versions && process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1';
+    let child;
+    try {
+      child = spawn(node, [path.join(kitRoot, KIT_INSTALLER_FILE), target, ...INSTALL_ARGS], {
+        cwd: kitRoot,
+        env,
+        shell: false,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      resolve({
+        ok: false,
+        error: 'install-spawn-failed',
+        log: tailLog(String((error && error.message) || error)),
+      });
+      return;
+    }
+    const state = { stdout: [], stderr: [], stdoutBytes: 0, stderrBytes: 0 };
+    const logText = () => {
+      const parts = [];
+      if (state.stdout.length) parts.push(Buffer.concat(state.stdout).toString('utf8'));
+      if (state.stderr.length) parts.push(Buffer.concat(state.stderr).toString('utf8'));
+      return tailLog(parts.join('\n'));
+    };
+    let settled = false;
+    let timer = null;
+    const settle = (value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(value);
+    };
+    const collect = (key) => (chunk) => {
+      const bytesKey = key + 'Bytes';
+      const remaining = INSTALL_STREAM_MAX_BYTES - state[bytesKey];
+      if (remaining <= 0) return;
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+      const slice = buffer.length > remaining ? buffer.subarray(0, remaining) : buffer;
+      state[key].push(slice);
+      state[bytesKey] += slice.length;
+    };
+    try {
+      if (child.stdout) child.stdout.on('data', collect('stdout'));
+      if (child.stderr) child.stderr.on('data', collect('stderr'));
+    } catch {
+      // exotic child_process shims: output is optional
+    }
+    child.on('error', (error) =>
+      settle({
+        ok: false,
+        error: 'install-spawn-failed',
+        log: tailLog(String((error && error.message) || error)),
+      }),
+    );
+    child.on('close', (code) => {
+      settle(code === 0 ? { ok: true, log: logText() } : { ok: false, error: 'install-failed', log: logText() });
+    });
+    timer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // already exited
+      }
+      settle({ ok: false, error: 'install-timeout', log: logText() });
+    }, INSTALL_TIMEOUT_MS);
+    if (typeof timer.unref === 'function') timer.unref();
+  });
+}
+
+/**
+ * POST /plugins/dsh-project-supervisor/install — the panel's kickoff
+ * auto-install. Same-origin + POST only, cwd must be an absolute directory
+ * inside the home tree, and the kit comes from resolveKitRoot() only.
+ * Protocol/validation problems answer 405/403/400/413; everything after the
+ * cwd check answers 200 with { ok:boolean }, including install failures, so the
+ * panel can show the structured error and fall back to the bootstrap prompt.
+ */
+async function installHandler(req, res) {
+  try {
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'method-not-allowed' });
+      return;
+    }
+    if (!isSameOrigin(req)) {
+      sendJson(res, 403, { ok: false, error: 'forbidden' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (error) {
+      const tooLarge = error && error.status === 413;
+      sendJson(res, tooLarge ? 413 : 400, { ok: false, error: tooLarge ? 'body-too-large' : 'invalid-body' });
+      return;
+    }
+    const target = resolveWorkspace(typeof body.cwd === 'string' ? body.cwd : '');
+    if (!target) {
+      sendJson(res, 400, { ok: false, error: 'invalid-cwd' });
+      return;
+    }
+    const markerPath = path.join(target, ...KIT_MARKER_SEGMENTS);
+    const installedVersion = await readMarkerVersion(markerPath);
+    if (installedVersion !== null) {
+      // Already installed: never spawn the installer again from a kickoff click.
+      sendJson(res, 200, {
+        ok: true,
+        installed: false,
+        alreadyInstalled: true,
+        version: installedVersion,
+        needsMerge: false,
+      });
+      return;
+    }
+    const kitRoot = resolveKitRoot();
+    if (!kitRoot) {
+      sendJson(res, 200, { ok: false, error: 'kit-source-not-found' });
+      return;
+    }
+    const result = await runInstaller(kitRoot, target);
+    if (!result.ok) {
+      sendJson(res, 200, { ok: false, error: result.error, log: result.log });
+      return;
+    }
+    sendJson(res, 200, {
+      ok: true,
+      installed: true,
+      alreadyInstalled: false,
+      version: (await readMarkerVersion(markerPath)) || '',
+      needsMerge: await needsAgentsMerge(target),
+      log: result.log,
+    });
+  } catch {
+    sendJson(res, 500, { ok: false, error: 'internal' });
   }
 }
 
@@ -1025,9 +1331,10 @@ async function handler(req, res) {
 }
 
 /**
- * Register the config route. Defensive by design: if the host API changes or a
- * broken route makes it throw, the plugin logs and disables itself instead of
- * failing the whole DSH profile load.
+ * Register the supervisor routes (config, models, auto-work, install).
+ * Defensive by design: if the host API changes or a broken route makes it
+ * throw, the plugin logs and disables itself instead of failing the whole DSH
+ * profile load.
  */
 export function apply(ctx) {
   const warn = (message) => {
@@ -1055,6 +1362,7 @@ export function apply(ctx) {
     register(MODELS_PATH, (req, res) => modelsHandler(ctx, req, res), 'panel models route');
     register(AUTO_WORK_PATH, autoWorkHandler, 'panel auto-work queue route');
     register(TEAM_BOARD_PATH, teamBoardHandler, 'panel team-board route');
+    register(INSTALL_PATH, installHandler, 'panel install route');
   } catch (error) {
     warn('[dsh-project-supervisor] plugin disabled: ' + ((error && error.message) || 'unknown error'));
   }

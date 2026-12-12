@@ -142,6 +142,12 @@ done
 [ "$(count_md "$KIT_DIR/skill/templates")" = "7" ] || MISSING+=("skill/templates/*.md（应为 7 个）")
 [ -s "$KIT_DIR/skill/scripts/peek-mailbox.mjs" ] || MISSING+=("skill/scripts/peek-mailbox.mjs")
 need_file skill/scripts/peek-mailbox.mjs
+# 主管技能 references/：9 个 .md 细节教材，缺任一则预检失败（否则 SKILL/AGENTS 的指针全悬空）
+SUPERVISOR_REFERENCES="auto-work-economy.md auto-work.md beginner-guard.md dispatch-command.md prompt-polish.md rationale.md requirement-interview.md team-reuse.md tools.md"
+for ref in $SUPERVISOR_REFERENCES; do
+  need_file "skill/references/$ref"
+done
+[ "$(count_md "$KIT_DIR/skill/references")" = "9" ] || MISSING+=("skill/references/*.md（应为 9 个）")
 need_file skill-improving-prompts/SKILL.md
 need_file skill-improving-prompts/LICENSE
 [ "$(count_md "$KIT_DIR/skill-improving-prompts/references")" -gt 0 ] || MISSING+=("skill-improving-prompts/references/*.md")
@@ -426,6 +432,6 @@ cat <<EOF
 完成。下一步：
 1. 在 DSH 里把 $TARGET 注册/打开为工作区，新建一个会话（cwd 必须是该目录）。
 2. 直接说项目目标，或说「你当项目主管」进入主管模式。
-3. 想看并行对话框：打开会话页头的「智能体团队」面板点成员行。
+3. 想看并行对话框：打开会话页头的「子智能体」入口点成员行；共享任务板需先在「启用智能体团队协作」开启。
 4. 冒烟清单见 主管手册.md「下次新会话的冒烟清单」。
 EOF

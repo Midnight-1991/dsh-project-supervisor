@@ -55,9 +55,9 @@ WORKSPACE="$(cd "$WORKSPACE" && pwd)"
 
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 
-# 预算常量（与 setup/verify-facts.sh 的注释/断言保持一致；变更时两处同改）
-BUDGET_AGENTS=13000
-BUDGET_SKILL=38000
+# 预算常量（与 setup/verify-facts.sh 的注释/断言保持一致；内容目标 AGENTS ≤8,000B / SKILL 整文件 ≤14,600B，门禁 = 内容目标 + 400B 余量（2026-12-12 用户批准新规则可进 AGENTS）；两处必须同改）
+BUDGET_AGENTS=8400
+BUDGET_SKILL=15000
 
 # 套件目录：优先工作区内的 setup/（安装后的常见形态），否则回退脚本自身所在套件
 if [ -d "$WORKSPACE/setup" ]; then KIT_DIR="$WORKSPACE/setup"; else KIT_DIR="$SCRIPT_DIR"; fi
@@ -153,7 +153,7 @@ check_size() { # $1=id $2=name $3=path $4=budget $5=missing_status
   if [ "${size:-0}" -le "$budget" ]; then
     add_check "$id" PASS "$name" "${size}B ≤ 预算 ${budget}B（余 $((budget - size))B）" ""
   else
-    add_check "$id" FAIL "$name" "${size}B 超过预算 ${budget}B（超 $((size - budget))B）" "压缩常驻规则或移细节到 SKILL/模板"
+    add_check "$id" FAIL "$name" "${size}B 超过预算 ${budget}B（超 $((size - budget))B）" "把细节移进 .dsh/skills/project-supervisor/references/，别塞回 AGENTS/SKILL 正文"
   fi
 }
 

@@ -1,8 +1,8 @@
 {
   "name": "dsh-project-supervisor",
-  "version": "1.0.2",
+  "version": "1.2.0",
   "type": "module",
-  "description": "Project supervisor panel for DeepSeek Harness v1.0.2: four-zone read-only dashboard with zone/row folding, auto-work queue plus economical (off-peak) automation, Agent Teams board (rc.5 ownerName), model collaboration, and ready-to-use kickoff, handoff and verification commands. No external service integration.",
+  "description": "Project supervisor panel for DeepSeek Harness v1.2.0: a four-zone dashboard with four grouped quick actions (seven copy buttons; kickoff auto-installs the kit when missing), engineering-baseline checks, supervisor workflow, team board, and one controlled install route.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -19,9 +19,9 @@
     "install-plugin.sh",
     "README.md",
     "LICENSE",
-    "screenshots",
     "install-plugin.mjs",
-    "scripts"
+    "scripts",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "test": "node scripts/smoke.mjs"
@@ -39,7 +39,9 @@
       "platform": "web",
       "immediately": true,
       "inject": [
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     }
   },
@@ -58,5 +60,9 @@
   "bugs": {
     "url": "https://github.com/Midnight-1991/dsh-project-supervisor/issues"
   },
-  "homepage": "https://github.com/Midnight-1991/dsh-project-supervisor#readme"
+  "homepage": "https://github.com/Midnight-1991/dsh-project-supervisor#readme",
+  "author": "dsh-project-supervisor contributors",
+  "engines": {
+    "node": ">=18"
+  }
 }

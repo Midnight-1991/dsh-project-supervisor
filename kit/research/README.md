@@ -3,6 +3,8 @@
 > 调研日期：2026-10-24。方法：项目主管并行开启 4 个研究对话框（各写各的文件、写范围互不重叠），产出 4 份调研报告；后续按功能/学习追加专题报告（07 新项目需求追问、09 superpowers 学习笔记）。主管再抽样核验引用（GitHub API 核对仓库与星数、抽查链接可访问性、核对官方文档原文）。
 >
 > 事实快照：2026-10-24。星数、外部链接、DSH 版本与源码行号都会漂移；复检用 `setup/verify-facts.sh`（自动抽查链接 / GitHub 星数 / DSH 常量，DSH 升级后跑）；精确数值请以复检输出为准。
+>
+> 2026-12-11 注：本索引中「每工作流一个执行者 ← `spawn_teammate`」等 DSH 映射已被 0.2.2-rc.5 取代（teammate=subagent，`spawn_teammate`/`maxMembers` 已移除）；现行规则见 `AGENTS.md`/`SKILL.md` 与 `research/DECISIONS.md` D-new。
 
 ## 报告索引
 
@@ -15,7 +17,7 @@
 | [07-requirement-interview.md](07-requirement-interview.md) | 新项目需求追问的开源参考（MIT 为主） | 可照抄的是「追问预算与节奏」：spec-kit 的 5 问定额 + superpowers 的一条一问/HARD-GATE + BMAD 的快慢双路径；8 个仓库中 6 个 MIT |
 | [09-superpowers-learning.md](09-superpowers-learning.md) | superpowers 项目（MIT）可迁移的 14 个工作流机制 | 值得学的是流程而非口号：计划落文件 + 任务 brief、每任务实现/评审分离、完成声明过验证门、返工有上限、裁决进账本 |
 
-> 内部独立评审报告（05/06/08/10/11/12/13/14 与事故报告 INCIDENT）只保留在工作区，不随分享包/公开仓库分发；本索引只列公开报告。
+> 内部独立评审、事故报告与编号 15 之后的专题/审计报告只保留在工作区，不随分享包/公开仓库分发；本索引只列公开报告。
 
 ## 交叉结论（至少两份报告共同支持）
 
@@ -37,11 +39,11 @@
 | 调研做法 | DSH 对应机制 | 落地点 |
 |---|---|---|
 | 共享任务板 + 三态 + 依赖 | `team_task_create` / `blocked_by` / `claim` / `complete` / CAS `expected_revision` | `AGENTS.md`「对话框 = 会话」一节；`SKILL.md` 第三、五步 |
-| 每工作流一个独立执行者 | `spawn_teammate(context=fresh)` | `AGENTS.md`「并行纪律」；`SKILL.md` 第四步 |
+| 每工作流一个独立执行者 | `subagent({name,description,prompt})`（继承上下文用 `subagent_fork`） | `AGENTS.md`「并行纪律」；`SKILL.md` 第四步 |
 | 命令自包含（防止上下文断裂） | fresh 子会话不继承 Lead 记忆 | `AGENTS.md`「命令模板」；`SKILL.md` 命令模板 |
 | 写范围隔离（无文件锁，靠主管切分） | `write_scopes` 仅提示 | `AGENTS.md`「并行纪律」；`SKILL.md` 反模式 |
 | 只读评审 / 证据验收 | Lead 亲自跑测试、看 diff、抽查文件 | `AGENTS.md`「验收与收敛」；`SKILL.md` 第六步 |
-| 有限返工 + 失败回到主管 | `send_message` 修正重派 / `interrupt_agent` / 任务 reassign | `AGENTS.md`「验收与收敛」；`SKILL.md` 第五步 |
+| 有限返工 + 失败回到主管 | `send_message` 修正重派 / `team_task_update`（reassign/reopen，带 `expected_revision`）；`interrupt_agent` 默认不可用 | `AGENTS.md`「验收与收敛」；`SKILL.md` 第五步 |
 | 人类 gate 最小化 | 用户只对主管下目标；主管按授权边界决定是否问 | `AGENTS.md`「中枢决策」「沟通」 |
 | 状态与决策外置 | `AGENTS.md` / 任务板 / `research/DECISIONS.md` | `AGENTS.md`「项目收尾」 |
 | 计划与任务简报文件化 | 工作区文件 + fresh 对话框读 brief，不依赖 Lead 记忆 | `templates/plan.md`、`templates/task-brief.md`；`SKILL.md`「计划与任务简报」 |
@@ -53,7 +55,7 @@
 - GitHub API 逐个核对被引仓库：DevSupervisor 27★、vibectl 5★（原 jonradoff 301 迁移）、spec-kit 142,666★、BMAD 54,493★、agent-os 5,538★、pi-super-devteam 0★、AIPM-Wiki 430★、aipm-skill-pack 1★、agency-agents-zh 21,550★、vibe-coding-guide 16★、project-dev-orchestration 0★、MetaGPT 71,004★、ChatDev 34,584★、Swarm 22,073★、LangGraph-supervisor 1,657★、AgentScope 33,812★、AutoGen 61,545★——均存在；星数为 2026-10-24 抓取值，允许 ±1★ 正常漂移（spec-kit 实测 142,665 vs 报告 142,666）；评审补核 4 个中文仓库 ShanchunAI_Protocol_16Layers 0★、vibe-coding-cn≈18k、ai-guide≈22k、Vibe_coding_guide 239★，均一致（仓库存档说明 `agency-agents-zh` 的 About 写 277 角色/20 部门，README 写 328 角色/22 部门，报告采用 README 数字）。
 - 链接可访问性抽查：`code.claude.com/docs/en/agent-teams`（官方文档原文核对，含「避免文件冲突」「Lead 不要抢活」「3–5 人」等说法）、`raw.githubusercontent.com/.../DevSupervisor/main/docs/agent-loop.md` 200、掘金/腾讯云文章 200、langgraph-supervisor-py 与 AgentScope 仓库 200。
 - 以下来源 2026-10-24 复核可访问（HTTP 200）并读到原文，已从「二手」升级为已核验：`anthropic.com/engineering/built-multi-agent-research-system`（原文「multi-agent systems use about 15× more tokens than chats」）、`cognition.ai/blog/dont-build-multi-agents`（两原则「Share context」「Actions carry implicit decisions」）。若换网络环境被反爬，按二手对待。
-- DSH 侧核验：`AGENTS.md` 与 `.dsh/skills/project-supervisor/SKILL.md` 创建后均在当前会话即时生效（无需重启/新会话）；`maxMembers` 包默认 16 / 本机 profile 为 8、`maxTasks=256`、`maxPendingMessagesPerMember=64`、`maxMessageBytes=65536` 已在 `dsh-experimental-agent-team/lib/index.js` 行号级核对。
+- DSH 侧核验：`AGENTS.md` 与 `.dsh/skills/project-supervisor/SKILL.md` 创建后均在当前会话即时生效（无需重启/新会话）；`maxMembers`/`maxMessageBytes`/`maxPendingMessagesPerMember` 已在 rc.5 移除，现行上限为 `subagent.maxActiveSubagents`（本机 16）/`maxDepth`（本机 3）与 `agent-team.maxTasks=256`。
 
 ## 局限与存疑
 

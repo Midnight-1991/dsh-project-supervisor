@@ -522,8 +522,8 @@ try {
   assert.ok(/[0-9]+\s*\/\s*9/.test(collapsedSummaries[1]), 'T22: checks summary must show n / 9; got ' + collapsedSummaries[1]);
   assert.ok(collapsedSummaries[2].includes('主管四步流程'), 'T22: guide summary expected; got ' + collapsedSummaries[2]);
   assert.ok(
-    defaultZones.scrollHeight > 0 && defaultZones.scrollHeight <= 1250,
-    'T22: collapsed default layout must cut scrollHeight to <=1250px; got ' + defaultZones.scrollHeight,
+    defaultZones.scrollHeight > 0 && defaultZones.scrollHeight <= 1400,
+    'T22: collapsed default layout must cut scrollHeight to <=1400px (4 action groups); got ' + defaultZones.scrollHeight,
   );
   console.log(
     '  - zone collapse default:',
@@ -1041,6 +1041,7 @@ try {
       text: card ? card.innerText : '',
       pageText: page ? page.innerText : '',
       actionItems: document.querySelectorAll('.psup-action-item').length,
+      actionGroups: document.querySelectorAll('.psup-action-group').length,
       disclosures: document.querySelectorAll('.psup-disclosure').length,
       healthCards: document.querySelectorAll('.psup-health-card').length,
       usageCards: document.querySelectorAll('.psup-usage-card').length,
@@ -1050,6 +1051,7 @@ try {
   assert.equal(teamCard.healthCards, 0, 'the removed compression/context card must not render');
   assert.equal(teamCard.usageCards, 0, 'the removed cost/usage card must not render');
   assert.equal(teamCard.actionItems, 7, 'quick actions must stay at 7');
+  assert.equal(teamCard.actionGroups, 4, 'quick actions must be grouped into 4 cards');
   assert.equal(teamCard.disclosures, 12, 'T20: 5 switch-row guides + 7 quick-action disclosures expected');
   assert.ok(!teamCard.pageText.includes('NaN'), 'the team card must never render NaN');
   assert.ok(!BANNED_PANEL_RE.test(teamCard.pageText), 'panel must not reference the external compression proxy');
@@ -1335,7 +1337,7 @@ try {
   await sleep(400);
   await screenshot('panel-collapse.png');
 
-  // T22 布局度量：默认收起态目标 <=1250px（T20 两卡全展开基线 1812，真实 e2e 1851；收起 runtime/checks/guide 后约 -600px）。
+  // T22 布局度量：默认收起态目标 <=1400px（4 组快捷动作比旧 7 平铺多约 100px；T20 两卡全展开基线 1812，收起 runtime/checks/guide 后约 -600px）。
   await setPanelScrollTop(0);
   await sleep(300);
   const pageMetrics = JSON.parse(await evaluate(`(() => {
@@ -1365,8 +1367,8 @@ try {
   assert.equal(pageMetrics.switchRows, 5, 'T20: five switch rows expected');
   assert.ok(pageMetrics.scrollHeight > 0, 'scrollable panel expected');
   assert.ok(
-    pageMetrics.scrollHeight <= 1250,
-    'T22: collapsed runtime/checks/guide zones must cut the default page to <=1250px; got ' + pageMetrics.scrollHeight,
+    pageMetrics.scrollHeight <= 1400,
+    'T22: collapsed runtime/checks/guide zones must cut the default page to <=1400px (4 action groups); got ' + pageMetrics.scrollHeight,
   );
   assert.ok(
     pageMetrics.lastSwitchRowBottom > 0 && pageMetrics.lastSwitchRowBottom <= pageMetrics.innerHeight,

@@ -17,6 +17,7 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, '..', 'client.js'), 'utf8');
+const packageJson = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
 
 let definition;
 const fakeLocalStorage = {
@@ -197,30 +198,34 @@ assert.ok(dictionary.zh.ecoAutoWorkHint.includes('09:00–12:00'), 'zh economica
 assert.ok(dictionary.zh.ecoAutoWorkHint.includes('周末'), 'zh economical hint must mention weekends/holidays as off-peak');
 assert.ok(dictionary.zh.ecoAutoWorkNeedsAutoWork.includes('自动工作'), 'zh pre-req hint must point at 自动工作');
 
-// T36 模型协作规则：开启后只用子智能体派发、不组建智能体团队。
-// 原因：teammate 创建时继承 Lead 当前模型、不能按任务选模型，会让模型协作失效。
+// T36 模型协作规则（rc.5）：subagent 支持按任务选模型；Team 只加共享任务板，不影响选模型。
 assert.ok(
-  dictionary.zh.collabShort.includes('只') && dictionary.zh.collabShort.includes('团队'),
-  'zh collab short hint must say subagents-only / no Agent Teams: ' + dictionary.zh.collabShort,
+  dictionary.zh.collabShort.includes('subagent') &&
+    dictionary.zh.collabShort.includes('Team') &&
+    dictionary.zh.collabShort.includes('任务板'),
+  'zh collab short hint must say subagent + Team task board: ' + dictionary.zh.collabShort,
 );
-assert.ok(dictionary.zh.collabShort.includes('不组建'), 'zh collab short hint must say 不组建智能体团队');
 assert.ok(
-  dictionary.zh.collabHint.includes('只影响之后的派发') && dictionary.zh.collabHint.includes('不组建'),
-  'zh collab expanded hint must keep scope + no-team rule: ' + dictionary.zh.collabHint,
+  dictionary.zh.collabHint.includes('只影响之后的派发') &&
+    dictionary.zh.collabHint.includes('Team') &&
+    dictionary.zh.collabHint.includes('任务板'),
+  'zh collab expanded hint must keep scope + Team task-board rule: ' + dictionary.zh.collabHint,
 );
 for (const key of ['collabHint', 'collabNote']) {
   assert.ok(
-    dictionary.zh[key].includes('继承') || dictionary.zh[key].includes('不能按任务选模型'),
-    'zh ' + key + ' must explain why teammates break model collaboration: ' + dictionary.zh[key],
+    dictionary.zh[key].includes('不影响') || dictionary.zh[key].includes('不会覆盖'),
+    'zh ' + key + ' must say Team never changes model selection: ' + dictionary.zh[key],
   );
 }
-assert.ok(dictionary.en.collabShort.includes('Agent Team'), 'en collab short hint must mention Agent Teams');
-assert.ok(dictionary.en.collabHint.includes('Agent Team'), 'en collab expanded hint must mention Agent Teams');
-assert.ok(dictionary.en.collabNote.includes('inherit'), 'en collab note must explain the inherited lead model');
+assert.ok(dictionary.en.collabShort.includes('Team'), 'en collab short hint must mention Team mode');
+assert.ok(dictionary.en.collabHint.includes('Team'), 'en collab expanded hint must mention Team mode');
+assert.ok(dictionary.en.collabNote.includes('Team'), 'en collab note must explain Team does not override model selection');
 assert.ok(
-  !dictionary.zh.collabNote.includes('仅对 subagent 派发生效') &&
-    !dictionary.en.collabNote.includes('Only subagent dispatch can pick models'),
-  'old collab note wording must be gone',
+  !dictionary.zh.collabShort.includes('不组建') &&
+    !dictionary.zh.collabHint.includes('不组建') &&
+    !dictionary.zh.collabNote.includes('继承') &&
+    !dictionary.en.collabNote.includes('inherit the lead model'),
+  'old "no Agent Teams / teammates cannot pick models" wording must be gone',
 );
 const QUICK_ACTION_KEYS = [
   'copyHandoff',
@@ -238,14 +243,61 @@ const QUICK_ACTION_KEYS = [
   'handoffTemplate',
   'doctorCmd',
   'verifyCmd',
+  'installCmd',
 ];
 for (const key of QUICK_ACTION_KEYS) {
   assert.equal(typeof dictionary.zh[key], 'string', 'zh quick-action copy missing: ' + key);
   assert.equal(typeof dictionary.en[key], 'string', 'en quick-action copy missing: ' + key);
 }
 assert.ok(dictionary.zh.handoffTemplate.includes('{cwd}'), 'handoff template must keep the {cwd} placeholder');
+assert.ok(
+  dictionary.zh.installCmd.includes('"{cwd}/setup/install-supervisor.sh"') &&
+    dictionary.zh.installCmd.includes('"/path/to/workspace"') &&
+    dictionary.en.installCmd.includes('"{cwd}/setup/install-supervisor.sh"'),
+  'install command must quote the script and target paths',
+);
+assert.ok(
+  dictionary.zh.quickInstallWhy.includes('本机') && dictionary.en.quickInstallWhy.includes('local'),
+  'install help must say it is a same-machine command (bootstrap is the cross-machine route)',
+);
 assert.ok(dictionary.zh.copyTeamSnapshot.includes('团队'), 'team snapshot action label must mention the team');
 assert.ok(dictionary.zh.copyDoctor.includes('体检'), 'doctor action label must mention the health check');
+
+// A 布局 + 开工自动安装：4 组标题 + 安装/回退/合并提示文案（新增 9 个 key）。
+const ACTION_GROUP_KEYS = [
+  'actionGroupKickoff',
+  'actionGroupInstall',
+  'actionGroupHandoff',
+  'actionGroupVerify',
+  'kickoffInstalling',
+  'kickoffInstalled',
+  'kickoffFallback',
+  'kickoffFallbackPrefix',
+  'kickoffMergePrompt',
+  'kickoffMergeDone',
+];
+for (const key of ACTION_GROUP_KEYS) {
+  assert.equal(typeof dictionary.zh[key], 'string', 'zh action-group copy missing: ' + key);
+  assert.equal(typeof dictionary.en[key], 'string', 'en action-group copy missing: ' + key);
+}
+assert.deepEqual(
+  [ACTION_GROUP_KEYS[0], ACTION_GROUP_KEYS[1], ACTION_GROUP_KEYS[2], ACTION_GROUP_KEYS[3]].map((key) => dictionary.zh[key]),
+  ['开工', '安装 / 迁移', '交接与状态', '验收'],
+  'zh action-group titles must render the four Chinese group names',
+);
+assert.ok(dictionary.zh.zoneActionsSummary.includes('4 组'), 'zh actions summary must say 4 组');
+assert.ok(dictionary.en.zoneActionsSummary.includes('4 groups'), 'en actions summary must say 4 groups');
+assert.ok(dictionary.zh.zoneActionsSummary.includes('7 个动作'), 'zh actions summary must keep the 7 actions count');
+assert.ok(dictionary.zh.bootstrap.includes('七个模板'), 'zh bootstrap prompt must say seven templates');
+assert.ok(dictionary.en.bootstrap.includes('seven templates'), 'en bootstrap prompt must say seven templates');
+assert.ok(
+  dictionary.zh.kickoffMergePrompt.includes('AGENTS.md') && dictionary.zh.kickoffMergePrompt.includes('{cwd}'),
+  'merge guidance must point at the target AGENTS.md and keep the {cwd} placeholder',
+);
+assert.ok(
+  dictionary.en.kickoffMergePrompt.includes('AGENTS.md'),
+  'en merge guidance must point at the target AGENTS.md',
+);
 
 // T17 information architecture: four named zones + slim project bar (copy keys).
 const ZONE_KEYS = [
@@ -277,7 +329,7 @@ for (const key of ZONE_COLLAPSE_KEYS) {
 }
 assert.ok(dictionary.zh.zoneRuntimeSummary.includes('{members}') && dictionary.zh.zoneRuntimeSummary.includes('{pending}'), 'runtime summary must keep count placeholders');
 assert.ok(dictionary.zh.zoneChecksSummary.includes('{ready}'), 'checks summary must keep the ready count placeholder');
-assert.equal(Object.keys(dictionary.zh).length, 214, 'locale dictionary must keep the T27 key count (214 per language)');
+assert.equal(Object.keys(dictionary.zh).length, 225, 'locale dictionary must keep the T27 key count (215) + 10 action-group/kickoff keys = 225 per language');
 
 // Regression guard (B1): a duplicate key inside one dictionary literal silently
 // overwrites earlier copy (teamHint/healthHint were reused by the new efficiency
@@ -326,8 +378,18 @@ assert.ok(
   'baseline-check hint must stay the checks-zone hint',
 );
 assert.ok(
-  dictionary.zh.zoneRuntimeHint.includes('并行对话框') && dictionary.zh.zoneRuntimeHint.includes('智能体团队'),
-  'runtime zone hint must point at the Agent Team entry in the conversation header',
+  dictionary.zh.zoneRuntimeHint.includes('子智能体') && dictionary.zh.zoneRuntimeHint.includes('共享任务'),
+  'runtime zone hint must point at the Subagents entry + the shared task board: ' + dictionary.zh.zoneRuntimeHint,
+);
+assert.ok(
+  !dictionary.zh.zoneRuntimeHint.includes('智能体团队') && !dictionary.en.zoneRuntimeHint.includes('Agent Team'),
+  'runtime zone hint must not use the retired Agent Team wording',
+);
+assert.ok(
+  typeof dictionary.zh.teamUnassigned === 'string' &&
+    dictionary.zh.teamUnassigned === '未指派' &&
+    dictionary.en.teamUnassigned === 'Unassigned',
+  'unassigned task owner must render as 未指派 / Unassigned',
 );
 assert.ok(
   !dictionary.zh.zoneWorkHint.includes('.dsh/supervisor.config.json') &&
@@ -444,6 +506,8 @@ const switches = [];
 const cards = [];
 const modeOptions = [];
 const actionNodes = [];
+const actionGroups = [];
+const actionGroupTitles = [];
 const primaryButtons = [];
 const disclosures = [];
 const helps = [];
@@ -467,6 +531,8 @@ walkTree(page, (node) => {
   if (classes.includes('psup-card')) cards.push(node);
   if (classes.includes('psup-mode-option')) modeOptions.push(node);
   if (classes.includes('psup-action-item')) actionNodes.push(node);
+  if (classes.includes('psup-action-group')) actionGroups.push(node);
+  if (classes.includes('psup-action-group-title')) actionGroupTitles.push(node);
   if (classes.includes('psup-btn-primary')) primaryButtons.push(node);
   if (classes.includes('psup-disclosure')) disclosures.push(node);
   if (classes.includes('psup-help')) helps.push(node);
@@ -604,10 +670,53 @@ assert.equal(scoreNums.length, 1, 'self-check score must render');
 assert.equal(textOf(scoreNums[0]), '0 / 9', 'self-check score must render ok/total before the host answers');
 assert.equal(nodesIn(checksZone, (node) => classList(node).includes('psup-bar-fill')).length, 1);
 
-// 快捷动作: seven actions, exactly one primary, disclosures collapsed by default.
+// 快捷动作（A 布局）: 4 组 / 7 个动作 / 1 主按钮，说明默认收起。
+assert.equal(actionGroups.length, 4, 'quick actions must render four groups');
+assert.deepEqual(
+  actionGroups.map((node) => node.props['data-action-group']),
+  ['kickoff', 'install', 'handoff', 'verify'],
+  'groups must render in the agreed order',
+);
+assert.deepEqual(
+  actionGroupTitles.map(textOf),
+  ['开工', '安装 / 迁移', '交接与状态', '验收'],
+  'every group must render its own title',
+);
+assert.deepEqual(
+  actionGroups.map((node) => nodesIn(node, (child) => classList(child).includes('psup-actions-grid')).length),
+  [1, 1, 1, 1],
+  'every group must own exactly one actions grid',
+);
+assert.deepEqual(
+  actionGroups.map((node) => nodesIn(node, (child) => classList(child).includes('psup-action-item')).length),
+  [1, 2, 2, 2],
+  'group 1 holds the primary kickoff; the other three hold two actions each',
+);
 assert.equal(actionNodes.length, 7, 'quick actions must keep all seven actions');
 assert.equal(primaryButtons.length, 1, 'exactly one quick action must be primary');
 assert.equal(nodesIn(actionsZone, (node) => node === primaryButtons[0]).length, 1, 'the primary action must live in the actions zone');
+assert.equal(nodesIn(actionGroups[0], (node) => node === primaryButtons[0]).length, 1, 'the primary action must live in the 开工 group');
+// 组内顺序：开工 / 安装→迁移 / 交接→快照 / 验收→体检。
+function actionLabel(node) {
+  const button = nodesIn(node, (child) => child.type === 'button' && classList(child).includes('psup-btn'))[0];
+  return button ? textOf(button) : '';
+}
+assert.deepEqual(
+  actionNodes.map(actionLabel),
+  [
+    '复制开工口令',
+    '复制一键安装口令（新工作区）',
+    '复制「安装到其他工作区」命令',
+    '复制交接单模板',
+    '复制团队状态快照',
+    '复制一键验收口令',
+    '复制环境体检口令',
+  ],
+  'actions must keep their labels and the verify-before-doctor order',
+);
+const kickoffButton = nodesIn(actionGroups[0], (node) => node.type === 'button' && classList(node).includes('psup-btn'))[0];
+assert.ok(kickoffButton, 'kickoff group must render its kickoff button');
+assert.equal(kickoffButton.props.disabled, undefined, 'kickoff must stay clickable while no install is running');
 const actionDisclosures = nodesIn(actionsZone, (node) => classList(node).includes('psup-disclosure'));
 assert.equal(actionDisclosures.length, 7, 'every quick action keeps its disclosure button');
 assert.deepEqual(
@@ -615,6 +724,13 @@ assert.deepEqual(
   ['false', 'false', 'false', 'false', 'false', 'false', 'false'],
   'quick-action help must start collapsed',
 );
+for (const group of actionGroups) {
+  assert.equal(
+    nodesIn(group, (node) => classList(node).includes('psup-disclosure')).length,
+    nodesIn(group, (node) => classList(node).includes('psup-action-item')).length,
+    'every action inside a group must keep its own disclosure',
+  );
+}
 assert.equal(disclosures.length, 12, 'panel must render 5 row guides + 7 action disclosures');
 assert.equal(helps.length, 0, 'no quick-action help may be expanded by default');
 
@@ -690,6 +806,25 @@ assert.ok(
 assert.ok(source.includes("'data-zone'"), 'the client source must render zone containers with data-zone');
 assert.ok(source.includes('psup-project-bar'), 'the client source must render the slim project bar');
 assert.ok(source.includes('psup-actions-grid'), 'the client source must render the compact actions grid');
+assert.ok(source.includes('psup-action-groups'), 'A layout: actions must render inside a group stack');
+assert.ok(source.includes('psup-action-group-title'), 'A layout: every action group must render its title');
+assert.ok(
+  source.includes("'/plugins/dsh-project-supervisor/install'"),
+  'kickoff auto-install must POST the host install route',
+);
+assert.ok(source.includes('postInstall'), 'kickoff auto-install must go through postInstall()');
+assert.ok(source.includes('busyAction'), 'kickoff must track its in-flight install state via busyAction');
+assert.ok(source.includes('kickoffMergePrompt'), 'needsMerge must copy the merge guidance');
+assert.ok(source.includes('kickoffFallback'), 'install failure must fall back to the combined install + kickoff prompt');
+assert.ok(source.includes('kickoffFallbackPrefix'), 'install failure fallback must explain the install step before the kickoff request');
+assert.ok(source.includes('checksInstalled'), 'kit detection must use checks when the marker is absent');
+assert.ok(source.includes("ok('agents')") && source.includes("ok('skill')"), 'kit detection must require AGENTS.md and the project skill before treating a marker-less workspace as installed');
+assert.ok(source.includes("t('bootstrap')") && source.includes('kickoffText()'), 'fallback copy must keep the goal field by appending the kickoff prompt');
+assert.ok(
+  source.includes("probe(sessionId, '.dsh/supervisor-kit.json')") ||
+    source.includes("probe(sessionId, '.dsh/supervisor-kit.json',"),
+  'kickoff must detect the kit marker through the existing probe()',
+);
 assert.ok(!source.includes('psup-mode-current'), 'the old mode pill must be removed');
 assert.ok(!source.includes('psup-zone-grid'), 'T20: the paired work-modes grid must be removed');
 assert.ok(!source.includes('align-items: stretch'), 'T20: no stretch pairing may remain');
@@ -709,6 +844,44 @@ assert.ok(source.includes('economicalAutoWork: next'), 'T27: economical switch m
 assert.ok(source.includes("'psup.economicalAutoWork:' + cwd"), 'T27: economical switch must fall back to psup.economicalAutoWork:<cwd>');
 assert.ok(source.includes('server.economicalAutoWork === true'), 'T27: economical switch must read the host config');
 assert.ok(source.includes('disabled: !ecoToggleable'), 'T27: economical switch must stay disabled until autoWork is on');
+
+// rc.5 team-board payload contract: members from subagent/catalog, real member
+// count, explicit teamMode gating for the historical pending mailbox.
+assert.ok(source.includes('teamMode'), 'client must read the teamMode flag from the team-board payload');
+assert.ok(!source.includes('boardRc5Shape'), 'the removed boardRc5Shape heuristic must not come back');
+assert.ok(
+  source.includes('board.data.teamMode !== true'),
+  'pending must show the dash only while teamMode is explicitly true',
+);
+assert.ok(
+  source.includes("t('teamUnassigned')"),
+  'unassigned task owners must use the teamUnassigned copy, not the lead label',
+);
+assert.ok(
+  !source.includes("task.ownerName || t('teamLead')"),
+  'task owners must not fall back to the lead label',
+);
+assert.ok(
+  source.includes("t('teamMembers') + ' ' + String((board.data.members || []).length)"),
+  'member chips must always show the real catalog/member count',
+);
+assert.equal(packageJson.version, '1.2.0', 'plugin version must be 1.2.0');
+assert.equal(
+  packageJson.peerDependencies && packageJson.peerDependencies['@deepseek-ai/dsh'],
+  '>=0.2.2-rc.1',
+  'peer range must stay >=0.2.2-rc.1',
+);
+assert.equal(packageJson.description.includes('1.2.0'), true, 'package description must name v1.2.0');
+for (const injected of [
+  '@deepseek-ai/dsh-client-ui-conversation',
+  '@deepseek-ai/dsh-client-ui-layout',
+  '@deepseek-ai/dsh-client-ui-sidebar',
+]) {
+  assert.ok(
+    (packageJson.dsh && packageJson.dsh.client && packageJson.dsh.client.inject || []).includes(injected),
+    'dsh.client.inject must declare ' + injected,
+  );
+}
 
 // T20 展开态：给 localStorage 预置「零基础保护已展开」，再渲染一次验证行内展开体与持久化键。
 fakeWindow.localStorage.setItem('psup.collapsed.beginnerGuard', '0');
@@ -763,7 +936,8 @@ console.log('  - bundle id:', definition.id);
 console.log('  - inject:', plugin.inject.join(', '));
 console.log('  - locale:', namespace, '(' + Object.keys(dictionary.zh).length + ' keys x2)');
 console.log('  - slots:', registrations.map((item) => item.options.name + ':' + (item.options.key || item.options.id)).join(', '));
-console.log('  - zone IA: work-modes/runtime/checks/actions, 2 full-width cards in 工作方式 (mode + 5 switch rows), 7 quick actions (1 primary), 4 guide steps');
+console.log('  - zone IA: work-modes/runtime/checks/actions, 2 full-width cards in 工作方式 (mode + 5 switch rows), 4 quick-action groups / 7 actions (1 primary), 4 guide steps');
+console.log('  - kickoff auto-install: probe .dsh/supervisor-kit.json, POST /plugins/dsh-project-supervisor/install, busyAction state, merge + fallback copy, ' + ACTION_GROUP_KEYS.length + ' i18n keys x2');
 console.log('  - auto work card: switch off by default, ' + AUTO_WORK_KEYS.length + ' i18n keys x2, queue route wired');
 console.log('  - team card: rendered in 运行状态, ' + (EFFICIENCY_CARD_KEYS.length + QUICK_ACTION_KEYS.length) + ' related i18n keys x2, no external-proxy copy');
 console.log('  - switch board: 5 rows (beginner/autoWork/collab/polish/interview), row guides collapsed by default, ' + SWITCH_BOARD_KEYS.length + ' i18n keys x2');

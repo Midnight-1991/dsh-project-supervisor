@@ -1,8 +1,16 @@
-# peek-mailbox.mjs（只读邮件箱窥视 · Auto Work P0-3）
+# peek-mailbox.mjs（只读排队消息窥视 · Auto Work P0-3）
 
-给「主管」用的**只读**脚本：读取 DSH 会话日志中 Agent Teams 的消息事件，对
-`team/message/queued` − `team/message/delivered` 求差，列出**排队中（queued 但未 delivered）**
-的消息内容。全程不打断任何在跑 agent、不写任何状态。
+给「主管」用的**只读**脚本，两种口径：
+
+- **主用途：用户排队消息**。回放会话日志里的 `agent/inbox/spliced`（next-turn / next-step），
+  列出**运行中用户排队发送、尚未投递**的消息（`message.source.kind === 'user'`）。
+  界面显示「n 条排队消息」时当前 turn 读不到，每 tick / 长任务前靠它看。
+- **历史兼容：Team 消息**。对 `team/message/queued` − `team/message/delivered` 求差，列出
+  **排队中（queued 但未 delivered）** 的 Team 消息。DSH 0.2.2-rc.5 起消息直投目标 inbox、
+  不再写 `team/message/*`，新会话该差集恒 0，只有 0.2.2-rc.1 及更早的旧日志才有内容
+  （旧队列表也不会再自动派发）。
+
+全程不打断任何在跑 agent、不写任何状态。
 
 ## 用法
 
@@ -42,7 +50,11 @@ pending 0（没有未投递消息）                            # pending 为 0 
 
 - 日志：`$DSH_HOME/sessions/<workspace-escaped>/<session-id>/session.v4.jsonl.zstd`
   （DSH 目录名兼容两种风格：`session-<uuid>` 与裸 `<uuid>`）。
-- `queued`/`delivered` 按**去重后的消息 id** 计数；`pending` = 未出现在 delivered 列表的 queued 消息。
+- **用户排队消息（主用途）**：按 `agent/inbox/spliced` 顺序回放
+  `state[target].toSpliced(start ?? 0, removedCount ?? 0, ...inserted)`，`target` ∈ next-turn / next-step；
+  只取 `message.source.kind === 'user'`，Team/系统插入项不计入（它们归下面的 Team 差分，避免重复）。
+- **Team 消息（历史兼容）**：`queued`/`delivered` 按**去重后的消息 id** 计数；
+  `pending` = 未出现在 delivered 列表的 queued 消息。rc.5 新会话该值为 0，正常。
 - `direction`：`targetId === teamId ? "incoming" : "outgoing"`（相对 team 所有者/主管会话而言）。
 - `queuedAt` 取会话事件顶层 `time`（毫秒 epoch）的 ISO 8601 表示；`preview` 取首个 text content 块，
   空白折叠后**精确截断 120 字符**（不追加省略号）。
