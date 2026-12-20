@@ -98,16 +98,16 @@ if need_cmd node; then
   NODE_VER="$(node -v 2>/dev/null | sed 's/^v//')"
   NODE_MAJOR="${NODE_VER%%.*}"
   case "$NODE_MAJOR" in ''|*[!0-9]*)
-    add_check runtime.node WARN "运行时 node" "无法解析版本：${NODE_VER}（建议 Node ≥18）" ;;
+    add_check runtime.node WARN "运行时 node" "无法解析版本：${NODE_VER}（Node 需满足所装 DSH 的要求：0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）" ;;
   *)
-    if [ "$NODE_MAJOR" -ge 18 ]; then
-      add_check runtime.node PASS "运行时 node" "v${NODE_VER}（≥18）" ""
+    if [ "$NODE_MAJOR" -ge 24 ]; then
+      add_check runtime.node PASS "运行时 node" "v${NODE_VER}（Node ≥24，且需满足所装 DSH 的要求：0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）" ""
     else
-      add_check runtime.node FAIL "运行时 node" "v$NODE_VER < 18" "升级 Node 到 ≥18（DSH 要求）"
+      add_check runtime.node FAIL "运行时 node" "v$NODE_VER < 24" "升级 Node 到 ≥24，并满足所装 DSH 的要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）"
     fi ;;
   esac
 else
-  add_check runtime.node FAIL "运行时 node" "未找到 node" "安装 Node ≥18 并加入 PATH"
+  add_check runtime.node FAIL "运行时 node" "未找到 node" "安装 Node（需满足所装 DSH 的要求：0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）并加入 PATH"
 fi
 
 if need_cmd python3; then

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for using **dsh-project-supervisor** — stable project (v1.2.0). Issues and PRs are welcome.
+Thanks for using **dsh-project-supervisor** — stable project (v1.2.1). Issues and PRs are welcome.
 
 ## Development quick start
 
@@ -8,7 +8,7 @@ Thanks for using **dsh-project-supervisor** — stable project (v1.2.0). Issues 
 git clone https://github.com/Midnight-1991/dsh-project-supervisor.git
 cd dsh-project-supervisor
 
-# plugin offline checks (Node >= 18)
+# plugin offline checks（脚本支持 Node ≥18；CI 矩阵 20/22/24；插件 engines.node 遵循 DSH 的 Node 要求）
 node scripts/smoke.mjs
 node scripts/host-smoke.mjs
 node scripts/compat-check.mjs

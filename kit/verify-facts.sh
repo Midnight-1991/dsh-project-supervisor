@@ -255,7 +255,7 @@ check_dsh_constants() {
   elif [ -f "$old_file" ]; then
     check_dsh_constants_rc1 "$old_file"
   else
-    fail "缺少文件: $new_file 与 $old_file 都不存在（预期 DSH 0.2.2-rc.5 或 0.2.2-rc.1 安装）"
+    fail "缺少文件: $new_file 与 $old_file 都不存在（预期 DSH 0.3.x 或 0.2.2-rc.x 安装）"
   fi
   return 0
 }

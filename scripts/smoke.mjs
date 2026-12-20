@@ -865,13 +865,28 @@ assert.ok(
   source.includes("t('teamMembers') + ' ' + String((board.data.members || []).length)"),
   'member chips must always show the real catalog/member count',
 );
-assert.equal(packageJson.version, '1.2.0', 'plugin version must be 1.2.0');
+assert.match(packageJson.version, /^\d+\.\d+\.\d+$/, 'plugin version must be a semantic version');
 assert.equal(
   packageJson.peerDependencies && packageJson.peerDependencies['@deepseek-ai/dsh'],
   '>=0.2.2-rc.1',
   'peer range must stay >=0.2.2-rc.1',
 );
-assert.equal(packageJson.description.includes('1.2.0'), true, 'package description must name v1.2.0');
+assert.equal(
+  packageJson.description.includes(packageJson.version),
+  true,
+  'package description must name the package version (v' + packageJson.version + ')',
+);
+assert.equal(
+  typeof (packageJson.engines && packageJson.engines.dsh),
+  'string',
+  'engines.dsh must be declared as a string',
+);
+assert.ok(
+  packageJson.engines.dsh.length > 0 &&
+    /0\.2\.2-rc\.1/.test(packageJson.engines.dsh) &&
+    /<0\.4\.0/.test(packageJson.engines.dsh),
+  'engines.dsh must cover 0.2.2-rc.1 through 0.3.x and exclude 0.4.0+',
+);
 for (const injected of [
   '@deepseek-ai/dsh-client-ui-conversation',
   '@deepseek-ai/dsh-client-ui-layout',

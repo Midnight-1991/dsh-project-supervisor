@@ -27,6 +27,20 @@ mkdirSync(workspace, { recursive: true });
 const realWorkspace = realpathSync(workspace);
 const configFile = path.join(workspace, '.dsh', 'supervisor.config.json');
 
+// Fake DSH `connection` service. `connectionAdmission` is the value admit()
+// returns (switch to { rejection: 401|403 } in a test), `connectionAvailable`
+// hides the service entirely (the 503 authentication-unavailable path) and
+// `connectionThrows` makes admit() throw (same 503 path).
+let connectionAdmission = { peer: {} };
+let connectionAvailable = true;
+let connectionThrows = false;
+const fakeConnection = {
+  admit() {
+    if (connectionThrows) throw new Error('fake admit failure');
+    return connectionAdmission;
+  },
+};
+
 const routes = new Map();
 const fakeLlm = {
   listProviders() {
@@ -42,7 +56,9 @@ const fakeLlm = {
 };
 const ctx = {
   get(name) {
-    return name === 'llm' ? fakeLlm : undefined;
+    if (name === 'llm') return fakeLlm;
+    if (name === 'connection') return connectionAvailable ? fakeConnection : undefined;
+    return undefined;
   },
   webServer: {
     register(value) {
@@ -98,10 +114,10 @@ function makeReq({ method = 'GET', url = '/', origin, host = '127.0.0.1:3080', b
   return stream;
 }
 
-async function call({ body, handler: targetHandler, ...options } = {}) {
+async function call({ body, handler: targetHandler, peer, ...options } = {}) {
   const req = makeReq({ ...options, body });
   const res = makeRes();
-  await (targetHandler || route).handler(req, res);
+  await (targetHandler || route).handler(req, res, peer);
   let json = null;
   try {
     json = JSON.parse(res.state.body);
@@ -149,15 +165,19 @@ try {
   assert.equal(configRoute.kind, 'exact');
   assert.equal(configRoute.path, '/plugins/dsh-project-supervisor/config');
   assert.equal(typeof configRoute.handler, 'function');
+  assert.equal(configRoute.auth, 'required', 'config route must declare auth: required (0.3.0 native gate)');
+  assert.equal(modelsRoute.auth, 'required', 'models route must declare auth: required (0.3.0 native gate)');
   assert.equal(modelsRoute.kind, 'exact');
   assert.equal(modelsRoute.path, '/plugins/dsh-project-supervisor/models');
   assert.equal(autoWorkRoute.kind, 'exact');
   assert.equal(autoWorkRoute.path, autoWorkRoutePath);
   assert.equal(typeof autoWorkRoute.handler, 'function');
+  assert.equal(autoWorkRoute.auth, 'required', 'auto-work route must declare auth: required (0.3.0 native gate)');
   assert.ok(teamBoardRoute, 'team-board route must be registered');
   assert.equal(teamBoardRoute.kind, 'exact');
   assert.equal(teamBoardRoute.path, '/plugins/dsh-project-supervisor/team-board');
   assert.equal(typeof teamBoardRoute.handler, 'function');
+  assert.equal(teamBoardRoute.auth, 'required', 'team-board route must declare auth: required (0.3.0 native gate)');
   assert.equal(
     routes.has('/plugins/dsh-project-supervisor/runtime'),
     false,
@@ -1021,6 +1041,7 @@ try {
   assert.equal(installRoute.kind, 'exact');
   assert.equal(installRoute.path, '/plugins/dsh-project-supervisor/install');
   assert.equal(typeof installRoute.handler, 'function');
+  assert.equal(installRoute.auth, 'required', 'install route must declare auth: required (0.3.0 native gate)');
   pass('host half registers the exact install route');
 
   const installUrl = '/plugins/dsh-project-supervisor/install';
@@ -1154,8 +1175,8 @@ try {
   const isolated = await import(pathToFileURL(path.join(isolatedPluginDir, 'index.js')).href);
   const isolatedRoutes = new Map();
   isolated.apply({
-    get() {
-      return undefined;
+    get(name) {
+      return name === 'connection' ? { admit: () => ({ peer: {} }) } : undefined;
     },
     webServer: {
       register(value) {
@@ -1231,6 +1252,91 @@ try {
   assert.equal(existsSync(path.join(failWs, '.dsh', 'supervisor-kit.json')), false);
   pass('/install answers install-failed (with log) when the installer exits non-zero');
   delete process.env.DSH_SUPERVISOR_KIT;
+
+  // ---- DSH admission (connection.admit) gate on every route ----
+  process.env.DSH_SUPERVISOR_KIT = fakeKit;
+  const authWs = realpathSync(mkdirSync(path.join(root, 'auth-ws'), { recursive: true }));
+  const installAuthPost = () =>
+    call({
+      handler: installRoute,
+      method: 'POST',
+      url: installUrl,
+      origin: 'http://127.0.0.1:3080',
+      body: JSON.stringify({ cwd: authWs }),
+    });
+  const authMarker = path.join(authWs, '.dsh', 'supervisor-kit.json');
+
+  connectionAdmission = { rejection: 401 };
+  let denied = await call({ url: urlFor(workspace) });
+  assert.equal(denied.status, 401, 'rejection 401 must answer 401');
+  assert.equal(denied.headers['cache-control'], 'no-store', '401 must be no-store');
+  assert.equal(denied.json && denied.json.ok, false, '401 must be a JSON error');
+  assert.equal(denied.json && denied.json.error, 'unauthorized');
+  assert.ok(!denied.raw.includes('beginnerGuard'), '401 must not include config data');
+  for (const [name, target] of [
+    ['models', modelsRoute],
+    ['auto-work', autoWorkRoute],
+    ['team-board', teamBoardRoute],
+  ]) {
+    denied = await call({
+      handler: target,
+      url: '/plugins/dsh-project-supervisor/' + name + '?cwd=' + encodeURIComponent(workspace),
+    });
+    assert.equal(denied.status, 401, name + ' must answer 401 on rejection');
+    assert.equal(denied.headers['cache-control'], 'no-store');
+    assert.equal(denied.json && denied.json.ok, false);
+  }
+  denied = await installAuthPost();
+  assert.equal(denied.status, 401, 'install must answer 401 on rejection');
+  assert.equal(denied.headers['cache-control'], 'no-store');
+  assert.equal(existsSync(authMarker), false, '401 install must not write the kit marker');
+  pass('admission rejection 401 gates all five routes (no data leak, install writes nothing)');
+
+  connectionAdmission = { rejection: 403 };
+  denied = await call({ url: urlFor(workspace) });
+  assert.equal(denied.status, 403, 'rejection 403 must answer 403');
+  assert.equal(denied.headers['cache-control'], 'no-store');
+  assert.equal(denied.json && denied.json.error, 'forbidden');
+  assert.ok(!denied.raw.includes('beginnerGuard'));
+  denied = await installAuthPost();
+  assert.equal(denied.status, 403, 'install must answer 403 on rejection');
+  assert.equal(existsSync(authMarker), false, '403 install must not write the kit marker');
+  pass('admission rejection 403 answers 403 (install writes nothing)');
+
+  connectionAdmission = { peer: {} };
+  connectionAvailable = false;
+  denied = await call({ url: urlFor(workspace) });
+  assert.equal(denied.status, 503, 'missing connection service must answer 503');
+  assert.equal(denied.headers['cache-control'], 'no-store');
+  assert.equal(denied.json && denied.json.ok, false);
+  assert.equal(denied.json && denied.json.error, 'authentication-unavailable');
+  pass('missing connection service answers 503 authentication-unavailable');
+
+  // 0.3.0-rc.4's webserver natively enforces auth: 'required' and passes the
+  // admitted peer as the handler's third argument; the plugin trusts that peer
+  // and must not need connection.admit (which is unusable on 0.3.0 from a
+  // webServer-only plugin context).
+  denied = await call({ url: urlFor(workspace), peer: {} });
+  assert.equal(denied.status, 200, 'a native webserver peer must reach the handler without connection.admit');
+  connectionAvailable = true;
+  pass('0.3.0 native admitted peer reaches the handler even without connection.admit');
+
+  connectionThrows = true;
+  denied = await call({ url: urlFor(workspace) });
+  assert.equal(denied.status, 503, 'admit throwing must answer 503');
+  assert.equal(denied.headers['cache-control'], 'no-store');
+  assert.equal(denied.json && denied.json.error, 'authentication-unavailable');
+  pass('connection.admit throwing answers 503 authentication-unavailable');
+
+  connectionThrows = false;
+  connectionAdmission = { peer: {} };
+  denied = await call({ url: urlFor(workspace) });
+  assert.equal(denied.status, 200, 'an admitted peer must still reach the config route');
+  denied = await installAuthPost();
+  assert.equal(denied.status, 200, 'an admitted peer must still reach the install route');
+  assert.equal(denied.json && denied.json.ok, true);
+  delete process.env.DSH_SUPERVISOR_KIT;
+  pass('admitted peer still reaches the routes after the admission gate tests');
 
   console.log('\nPASS host smoke: ' + passed + ' checks' + (skipped ? ' (' + skipped + ' skipped on this Node)' : ''));
 } finally {

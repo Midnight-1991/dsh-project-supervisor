@@ -204,6 +204,9 @@ apply({
   effect(callback) {
     callback();
   },
+  get(name) {
+    return name === 'connection' ? { admit: () => ({ peer: {} }) } : undefined;
+  },
   webServer: {
     register(options) {
       routes.set(options.path, options);

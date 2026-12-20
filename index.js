@@ -39,6 +39,16 @@
 //        back to the bootstrap prompt (kit-source-not-found / install-failed /
 //        install-timeout / install-spawn-failed).
 //
+// Authentication (v1.2.1): every route requires DSH admission. The route
+// object declares `auth: 'required'`. 0.3.0's webserver honors it natively and
+// passes the admitted peer as the handler's third argument (the plugin trusts
+// that peer; see guardRequest for why admit() is not re-run there). On
+// 0.2.2-rc.x, which ignores the unknown field, the handler itself calls
+// `ctx.get('connection').admit(req)` before doing any work. An admitted
+// `{peer}` reaches the original handler; `{rejection}` answers that status
+// with no business data; a missing connection/admit (or a throwing admit)
+// answers 503 authentication-unavailable. Every answer is no-store.
+//
 // The config lives at <workspace>/.dsh/supervisor.config.json and is read by
 // the supervisor rules at kickoff: "零基础保护" reads beginnerGuard,
 // "提示词润色" reads promptPolish, "新项目需求追问" reads requirementInterview
@@ -1344,11 +1354,74 @@ export function apply(ctx) {
       // logging must never throw
     }
   };
+  // DSH admission (Path A, market feedback): every route is authenticated by
+  // the Host's `connection` service before the route handler does any work.
+  //  - 0.3.0-rc.4 reads the route's `auth: 'required'` field and guards it
+  //    natively; its webserver passes the admitted peer as the handler's third
+  //    argument (0.2.2-rc.x calls handler(req, res) with no peer). On that path
+  //    the plugin trusts the host's already-completed admission: calling
+  //    `connection.admit(req)` there throws "cannot get property
+  //    connection.authentication without inject" because admit() reads its own
+  //    `authentication` field, which Cordis resolves as the
+  //    `connection.authentication` service on a plugin that injects only
+  //    `webServer` (verified on a real 0.3.0-rc.4 process).
+  //  - 0.2.2-rc.x ignores the unknown `auth` field, so the in-handler
+  //    `connection.admit(req)` is the only gate. It takes the Node
+  //    IncomingMessage directly and returns { peer } or
+  //    { rejection: 401|403|503 } — the same contract DSH's own /api route uses.
+  // Missing connection/admit or a throwing admit answers 503
+  // authentication-unavailable; a rejection answers its status; neither calls
+  // the route handler, so /install never writes on a denied request.
+  const guardRequest = (routeHandler, label) => (req, res, nativePeer) => {
+    if (nativePeer !== undefined) {
+      return routeHandler(req, res, nativePeer);
+    }
+    let connection;
+    try {
+      connection = ctx && typeof ctx.get === 'function' ? ctx.get('connection') : undefined;
+    } catch (error) {
+      connection = undefined;
+      warn('[dsh-project-supervisor] ' + label + ' connection lookup failed: ' + ((error && error.message) || 'unknown error'));
+    }
+    if (!connection || typeof connection.admit !== 'function') {
+      warn('[dsh-project-supervisor] ' + label + ' rejected: connection.admit is unavailable');
+      sendJson(res, 503, { ok: false, error: 'authentication-unavailable' });
+      return;
+    }
+    let admission;
+    try {
+      admission = connection.admit(req);
+    } catch (error) {
+      warn('[dsh-project-supervisor] ' + label + ' admission check failed: ' + ((error && error.message) || 'unknown error'));
+      sendJson(res, 503, { ok: false, error: 'authentication-unavailable' });
+      return;
+    }
+    if (admission && admission.rejection) {
+      const rejection = Number(admission.rejection);
+      const status = rejection === 401 || rejection === 403 || rejection === 503 ? rejection : 503;
+      sendJson(res, status, {
+        ok: false,
+        error: status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : 'authentication-unavailable',
+      });
+      return;
+    }
+    if (!admission || !admission.peer) {
+      warn('[dsh-project-supervisor] ' + label + ' rejected: admission returned no peer');
+      sendJson(res, 503, { ok: false, error: 'authentication-unavailable' });
+      return;
+    }
+    return routeHandler(req, res, admission.peer);
+  };
   const register = (path, routeHandler, label) => {
     ctx.effect(
       () => {
         try {
-          return ctx.webServer.register({ kind: 'exact', path, handler: routeHandler });
+          return ctx.webServer.register({
+            kind: 'exact',
+            path,
+            auth: 'required',
+            handler: guardRequest(routeHandler, label),
+          });
         } catch (error) {
           warn('[dsh-project-supervisor] ' + label + ' disabled: ' + ((error && error.message) || 'unknown error'));
           return undefined;

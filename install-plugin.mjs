@@ -3,6 +3,8 @@
  * Cross-platform installer for the dsh-project-supervisor panel plugin.
  *
  * Works on Windows / macOS / Linux with a plain Node.js (>= 18) install —
+ * this script supports Node >= 18; running DSH still needs DSH's own Node
+ * requirement (0.2.2-rc.x: >=24.9.0; 0.3.x: ^24.22.3 || >=26.13.1) —
  * no bash, no python, no symlink privileges required (it falls back to copying).
  *
  * Usage:
@@ -42,7 +44,7 @@ const ALWAYS_KEEP = ['package.json', 'index.js', 'client.js', 'cordis.patch.yml'
 const NEVER_COPY = new Set(['.git', 'node_modules', 'screenshots', 'kit', 'dist', '.backups']);
 
 const USAGE = [
-  '用法（Node.js >= 18；不依赖 bash / python3）：',
+  '用法（脚本支持 Node.js >= 18；运行 DSH 需满足 DSH 的 Node 要求：0.2.2-rc.x >=24.9.0 / 0.3.x ^24.22.3 || >=26.13.1；不依赖 bash / python3）：',
   '  node install-plugin.mjs                     # 安装到 ${DSH_HOME:-~/.dsh}/profiles/${PROFILE:-web}',
   '  node install-plugin.mjs --profile <目录>     # 安装到指定 profile 目录（优先于环境变量）',
   '  node install-plugin.mjs --uninstall         # 卸载（先备份配置，再删依赖/bundle 条目与 node_modules 条目）',

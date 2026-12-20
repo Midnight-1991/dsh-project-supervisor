@@ -76,6 +76,7 @@ done
 cp -R "$SETUP/research" "$OUT/kit/research"
 rm -f "$OUT"/kit/research/05-*.md "$OUT"/kit/research/06-*.md "$OUT"/kit/research/08-*.md
 rm -f "$OUT"/kit/research/1[0-9]-*.md "$OUT"/kit/research/2[0-9]-*.md "$OUT"/kit/research/review-*.md "$OUT"/kit/research/INCIDENT-*.md
+rm -f "$OUT"/kit/research/LEDGER.md
 rm -rf "$OUT/kit/research/review-public-repo"
 for public_doc in research/README.md 主管手册.md 安装说明.md CHANGELOG.md; do
   if grep -nE 'research/0[568]-|research/1[0-9]-|research/2[0-9]-|research/review-|INCIDENT-|05-acceptance-review|06-beginner-guard|08-interview-review|10-hardening-review|11-installer-fixes-review|12-public-repo-review|13-team-reuse-review|14-publish-review' "$OUT/kit/$public_doc" >/dev/null 2>&1; then
@@ -112,7 +113,8 @@ p['homepage'] = 'https://github.com/Midnight-1991/dsh-project-supervisor#readme'
 p['repository'] = {'type': 'git', 'url': 'git+https://github.com/Midnight-1991/dsh-project-supervisor.git'}
 p['bugs'] = {'url': 'https://github.com/Midnight-1991/dsh-project-supervisor/issues'}
 p['author'] = 'dsh-project-supervisor contributors'
-p['engines'] = {'node': '>=18'}
+engines = p.setdefault('engines', {})
+engines['node'] = '>=24.9.0'
 files = [f for f in p.get('files', []) if f != 'screenshots']
 if 'THIRD_PARTY_NOTICES.md' not in files:
     files.append('THIRD_PARTY_NOTICES.md')
@@ -220,11 +222,13 @@ __pycache__/
 GI
 SIZE=$(du -sh "$OUT" | awk '{print $1}')
 COUNT=$(find "$OUT" -type f | wc -l | tr -d ' ')
+PLUGIN_VERSION="$(node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write(String(p.version||""))' "$PLUGIN/package.json")"
+[ -n "$PLUGIN_VERSION" ] || PLUGIN_VERSION="$(tr -d '[:space:]' < "$SETUP/VERSION")"
 echo
 echo "公开仓库快照已生成: $OUT"
 echo "  文件 $COUNT 个，约 $SIZE"
 echo
 echo "下一步:"
 echo "  1) 创建 GitHub 仓库后： cd \"$OUT\" && git init -b main && git add -A"
-echo "     git commit -m 'v1.2.0: dsh-project-supervisor' && git remote add origin <repo-url> && git push -u origin main"
+echo "     git commit -m 'v${PLUGIN_VERSION}: dsh-project-supervisor' && git remote add origin <repo-url> && git push -u origin main"
 echo "  2) 市场条目模板: setup/public/market-entry.yml → awesome-dsh-plugin/data/plugins/..."
