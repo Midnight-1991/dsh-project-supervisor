@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在任意 DSH 工作区快速建立「项目主管」：写入常驻规则、技能与使用说明。
 #
-# 用法（需要 Node >= 18；不需要 python）：
+# 用法（脚本支持 Node >= 18；运行 DSH 需满足 DSH 的 Node 要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）；不需要 python）：
 #   bash install-supervisor.sh /path/to/workspace                 # 建到指定工作区
 #   bash install-supervisor.sh .                                  # 建到当前目录
 #   bash install-supervisor.sh /path/to/ws --with-research        # 同时带上调研资料 + DECISIONS 模板
@@ -120,10 +120,10 @@ TARGET="${TARGET:-.}"
 TARGET="$(cd "$TARGET" && pwd)"
 
 command -v node >/dev/null 2>&1 \
-  || die "需要 Node >= 18（改写 SKILL.md workspace 元数据用），未找到 node"
+  || die "脚本支持 Node >= 18（改写 SKILL.md workspace 元数据用），未找到 node；运行 DSH 需满足 DSH 的 Node 要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）"
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || echo 0)"
 if [ "${NODE_MAJOR:-0}" -lt 18 ] 2>/dev/null; then
-  die "需要 Node >= 18，当前为 $(node -v 2>/dev/null || echo '未知版本')"
+  die "脚本支持 Node >= 18，当前为 $(node -v 2>/dev/null || echo '未知版本')；运行 DSH 需满足 DSH 的 Node 要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）"
 fi
 
 # ---- 预检：任何写入之前一次性列出全部缺失项（M8） --------------------------

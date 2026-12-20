@@ -37,11 +37,11 @@ metadata:
 
 ## 模型协作（默认关）
 
-读 `modelCollaboration`：关闭（默认）不改做法；`auto` 按 `autoRoutes`（空=规划/评审强、实现/调研/文档/测试快）、`manual` 按 `assignments`。模型只能经 `subagent`/`subagent_fork` 的 `provider`+`model`（成对，可加 `reasoning_effort`）指定；命令写模型、ledger 记行，不支持回落。
+读 `modelCollaboration`：关闭（默认）不改做法；`auto` 按 `autoRoutes`（空=规划/评审强、实现/调研/文档/测试快）、`manual` 按 `assignments`。模型只能经 `subagent` 的 `provider`+`model`（成对，可加 `reasoning_effort`）指定；当前 profile 的 `subagent_fork` schema 没有这些参数，fork 继承父会话模型（以工具 schema 为准）；命令写模型、ledger 记行，不支持回落。
 
 ## 团队复用与派发（优先唤醒，不新开）
 
-**派发顺序**：① `list_agents`+`.dsh/team-roster.md` 角色卡；② inactive 成员 → `send_message` 唤醒（warm-start 简报：HEAD/规则/任务/写范围/验收+先回 ≤120 字摘要）；③ 角色缺失/写范围冲突/需全新上下文才 `subagent`；④ 满员（16/3，以 profile 为准）不新建：复用/串行/报阻塞；⑤ 复用仍守「写者不给自己签收」。
+**派发顺序**：① `list_agents`+`.dsh/team-roster.md` 角色卡；② inactive 成员 → `send_message` 唤醒（warm-start 简报：HEAD/规则/任务/写范围/验收+先回 ≤120 字摘要）；③ 角色缺失/写范围冲突/需全新上下文才 `subagent`；④ 满员（以 `list_agents` 返回的 `running`/`limit` 为准，本机 16/3）不新建：复用/串行/报阻塞；⑤ 复用仍守「写者不给自己签收」。
 
 唤醒/复用/满员时读 `references/team-reuse.md`（角色卡 8 席/陈旧/度量）。默认 2–4 个；简单任务（一个文件/一次问答/不值得拆开验收）不并行（≈15× token）。
 

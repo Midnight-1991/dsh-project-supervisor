@@ -9,7 +9,8 @@
 #   DSH_HOME=/tmp/dsh bash install-plugin.sh     # use another DSH home
 #   bash install-plugin.sh --help
 #
-# Requirements: Node.js >= 18 (DSH itself needs Node). This script has NO
+# Requirements: this script supports Node.js >= 18; running DSH needs DSH's own
+# Node requirement (0.2.2-rc.x: >=24.9.0; 0.3.x: ^24.22.3 || >=26.13.1). This script has NO
 # python3 dependency and never shells out to python. POSIX only — on Windows
 # use: node install-plugin.mjs
 #
@@ -41,7 +42,7 @@ BACKUP_DIR=""
 
 usage() {
   cat <<'TXT'
-用法（Node.js >= 18；不依赖 python3）：
+用法（脚本支持 Node.js >= 18；运行 DSH 需满足 DSH 的 Node 要求：0.2.2-rc.x >=24.9.0 / 0.3.x ^24.22.3 || >=26.13.1；不依赖 python3）：
   bash install-plugin.sh                     # 安装到 ${DSH_HOME:-~/.dsh}/profiles/${PROFILE:-web}
   bash install-plugin.sh --uninstall         # 卸载（先备份配置，再删依赖/bundle 条目与 node_modules 条目）
   bash install-plugin.sh --dry-run           # 只预览，不写任何文件
@@ -277,7 +278,7 @@ fi
 
 # Node >= 18 is the only runtime dependency (no python, no jq, no sed-based JSON).
 if ! command -v node >/dev/null 2>&1; then
-  echo "错误：未找到 node。本脚本需要 Node.js >= 18（DSH 的运行前提），不再依赖 python3。" >&2
+  echo "错误：未找到 node。本脚本支持 Node.js >= 18；运行 DSH 需满足 DSH 的 Node 要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）。不再依赖 python3。" >&2
   exit 1
 fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
@@ -285,7 +286,7 @@ case "$NODE_MAJOR" in
   ''|*[!0-9]*) NODE_MAJOR=0 ;;
 esac
 if [ "$NODE_MAJOR" -lt 18 ]; then
-  echo "错误：Node.js 版本过低（当前 $(node -v)，需要 >= 18）。" >&2
+  echo "错误：Node.js 版本过低（当前 $(node -v)，本脚本需要 >= 18；运行 DSH 需满足 DSH 的 Node 要求：0.2.2-rc.x >=24.9.0，0.3.x ^24.22.3 || >=26.13.1）。" >&2
   exit 1
 fi
 

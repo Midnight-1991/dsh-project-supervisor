@@ -2,6 +2,26 @@
 
 格式：`## [版本] 日期` + 变更分类。版本号与同目录 `VERSION` 一致（源工作区为 `setup/VERSION`）。
 
+## [2.4.1] 2026-12-20
+
+### 版本推进
+
+- 套件 **2.4.0 → 2.4.1**、插件 **1.2.0 → 1.2.1**。主题：**DSH 0.3.0-rc.4 适配收口**。
+
+### 变更
+
+- **权限/路由准入**：插件五条 HTTP 路由接入 DSH 准入——0.3.0-rc.4 由 webserver 原生 `auth: 'required'` 准入并把已准入 peer 传给 handler；0.2.2-rc.x（无 auth 字段）由插件在 handler 入口调用 `connection.admit(req)`；未准入一律 401/403，`POST /install` 不写盘。
+- **engines.dsh**：插件 `package.json` 新增 `"engines": { "dsh": ">=0.2.2-rc.1 <0.4.0-0" }`；公开仓构建改为合并 `engines`（保留 `dsh`，`node` 单独写入），不再整块覆盖。
+- **Node 双口径**：安装脚本/kit 自身支持 Node >= 18（公开仓 CI 在 20/22/24 跑 kit 安装 smoke）；运行 DSH 需满足 DSH 的 Node 要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）；插件 `engines.node` 写 `>=24.9.0`，表达插件运行在 DSH 下；`supervisor-doctor.sh` 作为运行 DSH 的环境体检，仍以 `<24` FAIL。
+- **rc5-smoke 通用化（插件侧）**：`scripts/rc5-smoke.mjs` 不再写死 `0.2.2-rc.5`，按传入的运行时版本执行并支持 `--require`，并验证无会话 cookie 的路由拒绝；避免 0.3.0-rc.4 静默 SKIP。
+- **文档口径**：Team 开关位置（会话输入区「模型与推理」菜单 → 「智能体团队协作」）、worktree 现状、`patch.py status` 在 rc.5/0.3.x 返回 exit 0「不适用」、DSH 0.2.2-rc.5 与 0.3.0-rc.4 双基线、模型参数只对 `subagent` 生效、并发上限以 `list_agents` 的 `running`/`limit` 为准。
+- 适配依据见工作区 `research/` 内的适配记录（含 DSH 0.3.0-rc.4 只读检查）。
+
+### 验证
+
+- 实测（2026-12-20，DSH 0.3.0-rc.4）：`supervisor-doctor.sh` PASS 14 / WARN 2 / FAIL 0；`verify-facts.sh --offline` 15/0/0；`sync-kit.sh --check` 72 个文件一致；`bash -n` 与 `node --check` 全 0；`AGENTS.md` 6,991B、`SKILL.md` 14,320B。
+- `selftest.sh` 由 Lead 统一复跑（不在文档改动者自测范围）。
+
 ## [2.4.0] 2026-12-12
 
 ### 版本推进

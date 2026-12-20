@@ -1,8 +1,8 @@
 {
   "name": "dsh-project-supervisor",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
-  "description": "Project supervisor panel for DeepSeek Harness v1.2.0: a four-zone dashboard with four grouped quick actions (seven copy buttons; kickoff auto-installs the kit when missing), engineering-baseline checks, supervisor workflow, team board, and one controlled install route.",
+  "description": "Project supervisor panel for DeepSeek Harness v1.2.1: a four-zone dashboard with four grouped quick actions (seven copy buttons; kickoff auto-installs the kit when missing), engineering-baseline checks, supervisor workflow, team board, and one controlled install route.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -12,6 +12,10 @@
     "dashboard"
   ],
   "license": "MIT",
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0",
+    "node": ">=24.9.0"
+  },
   "files": [
     "index.js",
     "client.js",
@@ -61,8 +65,5 @@
     "url": "https://github.com/Midnight-1991/dsh-project-supervisor/issues"
   },
   "homepage": "https://github.com/Midnight-1991/dsh-project-supervisor#readme",
-  "author": "dsh-project-supervisor contributors",
-  "engines": {
-    "node": ">=18"
-  }
+  "author": "dsh-project-supervisor contributors"
 }

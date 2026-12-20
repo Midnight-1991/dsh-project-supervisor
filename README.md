@@ -1,4 +1,6 @@
-# dsh-project-supervisor（项目主管面板 · DSH 插件 v1.2.0 正式版）
+# dsh-project-supervisor（项目主管面板 · DSH 插件 v1.2.1 正式版）
+
+> **v1.2.1**：DSH 0.3.0-rc.4 适配收口 + 路由准入。插件五条 HTTP 路由接入 DSH 准入：0.3.0-rc.4 由 webserver 原生 `auth: 'required'` 准入并把已准入 peer 传给 handler；0.2.2-rc.x（无 auth 字段）由插件在 handler 入口调用 `connection.admit(req)`；未准入一律 401/403，`POST /install` 不写盘。插件 `package.json` 声明 `engines.dsh`（`>=0.2.2-rc.1 <0.4.0-0`）；安装脚本/kit 自身支持 Node ≥18（CI 矩阵 20/22/24），运行 DSH 需满足 DSH 的 Node 要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）；插件 `engines.node`（`>=24.9.0`）表达插件运行在 DSH 下。真实进程 smoke 不再写死 0.2.2-rc.5。0.3.0-rc.4 实测：五条路由带会话 cookie 均 200（含 install）、无 cookie 全部被拒（401/403）且 install 未写盘。功能范围不变。
 
 > **v1.2.0**：快捷动作按用途整合为 4 组（开工 / 安装迁移 / 交接与状态 / 验收；7 个复制按钮、1 个主按钮），并新增「复制开工口令」自动安装：检测到工作区无 `.dsh/supervisor-kit.json` 时由 host 受控执行套件安装器，成功后复制开工口令；无本地套件源、安装失败或需合并已有 `AGENTS.md` 时回退到一键安装口令或合并指引。此前的 rc.5 适配——team-board 采集口径重写：`team/mode` 决定 Team 是否开启（未开启时历史字段「待投递」显示「—」），成员来自 `subagent/catalog` v3（同 id 时旧日志的 `team/member` 优先），任务仍取最高 revision 且 release 后不再残留 owner，重复 `queued` 只计一次；`team/member` 与 `team/message/*` 降级为历史字段兼容。面板文案改为 rc.5 口径（入口「子智能体」、开关「启用智能体团队协作」、Team 只加共享任务板、不影响按任务选模型），`dsh.client.inject` 补齐 `ui-layout`/`ui-sidebar`。功能范围同 v1.0——自动工作 P0/P1 + 队列消息只读 + 更经济的自动化（DeepSeek 谷价时段）+ 面板四分区 / 分区与行级折叠 + 模型协作。
 
@@ -16,7 +18,7 @@
 
 ## 面板里有什么
 
-v1.2.0 的面板是单列滚动页（版式同 v1.0 系列）：顶部当前项目条 → 四个命名分区（工作方式 / 运行状态 / 规则自检 / 快捷动作）→ 使用说明。工作方式区固定两张**全宽卡**（主管工作模式 + 工作开关清单），不再用旧版卡片墙或两列配对，因此任何开关状态下都不会出现卡内大片空白；响应式改用容器查询按内容宽度收紧（模式选项 <720px 单列、模型路由 <560px 单列、自检清单 <560px 单列、动作网格 <860px 单列、四步说明 <860px 两列 / <560px 单列）。四个 `[data-zone]` 分区与使用说明各自带一个标题行折叠控件（右侧 chevron 按钮，支持键盘、`aria-expanded`/`aria-controls`）：**默认只展开「工作方式」与「快捷动作」**，运行状态 / 规则自检 / 使用说明收起为一行（标题 + 灰色摘要，如「成员 0 · 任务 0 · 待投递 —」「0 / 9 项就绪」「主管四步流程」），点标题行或右侧按钮即可展开；折叠偏好存 localStorage `psup.zone.<zone>`，与行级 `psup.collapsed.<field>` 互不影响。
+面板是单列滚动页（版式同 v1.0 系列）：顶部当前项目条 → 四个命名分区（工作方式 / 运行状态 / 规则自检 / 快捷动作）→ 使用说明。工作方式区固定两张**全宽卡**（主管工作模式 + 工作开关清单），不再用旧版卡片墙或两列配对，因此任何开关状态下都不会出现卡内大片空白；响应式改用容器查询按内容宽度收紧（模式选项 <720px 单列、模型路由 <560px 单列、自检清单 <560px 单列、动作网格 <860px 单列、四步说明 <860px 两列 / <560px 单列）。四个 `[data-zone]` 分区与使用说明各自带一个标题行折叠控件（右侧 chevron 按钮，支持键盘、`aria-expanded`/`aria-controls`）：**默认只展开「工作方式」与「快捷动作」**，运行状态 / 规则自检 / 使用说明收起为一行（标题 + 灰色摘要，如「成员 0 · 任务 0 · 待投递 —」「0 / 9 项就绪」「主管四步流程」），点标题行或右侧按钮即可展开；折叠偏好存 localStorage `psup.zone.<zone>`，与行级 `psup.collapsed.<field>` 互不影响。
 
 - **顶部当前项目条**：最近会话按工作区去重后的 chips（默认最近一个，可切换）、小号「刷新」幽灵按钮、当前路径（保留项目名的中间省略 mono、右对齐）。
 - **工作方式（两张全宽卡）**：①「主管工作模式」卡内效率优先 / 严格派发二选一（内容宽 <720px 时单列）；②「工作开关」清单卡：零基础保护、自动工作、模型协作、提示词润色、新项目需求追问 5 行，每行左侧名称 + 一句话说明、右侧开关，行尾「说明」按钮可展开该行的完整指引（零基础 6 条 / 润色 4 步 / 追问 4 条 / 自动工作说明 / 模型协作模式与 6 行路由表；模型协作开启时自动展开、关闭时收起）；「自动工作」行内还嵌一个缩进次级行「更经济的自动化」（小号开关 + 单行说明，`autoWork` 关闭时置灰不可点）。折叠偏好存 localStorage（`psup.collapsed.<field>`），默认全部收起。
@@ -43,20 +45,20 @@ v1.2.0 的面板是单列滚动页（版式同 v1.0 系列）：顶部当前项�
 | 快捷动作 | 4 组 / 7 个动作：开工（复制开工口令，主按钮；未安装时自动安装）、安装 / 迁移（一键安装口令 + 本机安装命令）、交接与状态（交接单模板 + 团队状态快照）、验收（一键验收 + 只体检）；组内 2 列紧凑排布，每个动作右侧「说明」可展开/折叠 |
 | 折叠/展开 | 工作开关每行行尾「说明」按钮展开该行指引（默认收起，折叠选择存在浏览器 localStorage，下次打开面板沿用） |
 | 分区折叠 | 工作方式 / 运行状态 / 规则自检 / 快捷动作 / 使用说明各有标题行折叠按钮；默认只展开工作方式与快捷动作，其余显示一行摘要；偏好存 `psup.zone.<zone>` |
-| 页脚 | 两行：规则载体说明、并行入口提示（会话页头「子智能体」→「任务板」，团队协作需用户开启） |
+| 页脚 | 两行：规则载体说明、并行入口提示（会话页头「子智能体」查看成员；开启团队协作后同面板下方显示共享任务） |
 
 （快捷动作的「说明」可展开，截图省略以控制分享包体积。）
 
 ## 安装（本机 DSH）
 
 ```bash
-# macOS / Linux（bash，仅需 Node ≥18，不需要 python3）
+# macOS / Linux（bash，安装脚本自身支持 Node ≥18；运行 DSH 需满足 DSH 的 Node 要求：0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1；不需要 python3）
 bash install-plugin.sh                    # 装进 ${DSH_HOME:-~/.dsh}/profiles/web
 bash install-plugin.sh --dry-run          # 只预览：会改哪些配置、怎么建链接，不写盘
 bash install-plugin.sh --uninstall        # 卸载（先备份 profile 配置）
 PROFILE=other bash install-plugin.sh      # 装进其他 profile
 
-# Windows / 任意平台（Node ≥18，推荐）
+# Windows / 任意平台（安装脚本自身支持 Node ≥18；运行 DSH 需满足 DSH 的 Node 要求：0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1；推荐）
 node install-plugin.mjs                   # 装进 ${DSH_HOME:-~/.dsh}/profiles/${PROFILE:-web}
 node install-plugin.mjs --dry-run         # 预览
 node install-plugin.mjs --uninstall       # 卸载
@@ -111,7 +113,7 @@ node install-plugin.mjs --copy            # 强制复制（默认 Windows 用 ju
 | **严格派发**（`strict`） | 所有文件写入都交给对话框（哪怕改一句话）；主管只拆解、登记、写命令、评审、验收、集成，不亲自写文件 | 验证「主管只指挥」、高风险或需留痕项目 |
 
 - 状态写 `<cwd>/.dsh/supervisor.config.json` 的 `"dispatchMode"`；主管开工先读，切换只影响之后的新任务。
-- 严格模式更慢、token 更多；并发上限由 profile 的 `subagent.maxActiveSubagents`（本机 16，整棵树共享）与 `maxDepth` 决定，Team 的共享任务工具需用户先在页头「子智能体→任务板」开启；派不出对话框时主管会停下说明阻塞，不会静默改回自己写。
+- 严格模式更慢、token 更多；并发上限由 profile 的 `subagent.maxActiveSubagents`（本机 16，整棵树共享）与 `maxDepth` 决定，Team 的共享任务工具需用户先在会话输入区「模型与推理」菜单开启「智能体团队协作」；派不出对话框时主管会停下说明阻塞，不会静默改回自己写。
 
 ## 自动工作（无人值守，默认关）
 
@@ -141,7 +143,7 @@ node install-plugin.mjs --copy            # 强制复制（默认 Windows 用 ju
 
 > 改 host 半侧（`index.js`）后需**重启 `dsh web`** 才有新路由；重启前面板会提示「队列状态暂不可用」，开关本身仍先存浏览器 localStorage（`psup.autoWork:<cwd>`）并在 host 生效后写回工作区配置。
 
-## 团队与任务（只读卡，插件 1.2.0）
+## 团队与任务（只读卡，插件 1.2.1）
 
 「运行状态」区有一块**只读**卡片（默认即显示，无需开关，数据随顶部「刷新」按钮一起更新）：
 
@@ -153,25 +155,27 @@ node install-plugin.mjs --copy            # 强制复制（默认 Windows 用 ju
 
 ## 依赖与兼容性
 
-- 需要 `dsh` 0.2.2-rc.1 或更新的 **Web** profile（rc.1 的客户端插件 `main` / `sidebar.panellist` slot、`workspaceFiles` remote 与 rc.5 的 client/bundle 契约均兼容）；peer 声明为 `>=0.2.2-rc.1`（semver 预发布语义下对 rc.1/rc.5 为 true，仍标 optional）。
+- 需要 `dsh` 0.2.2-rc.1 或更新的 **Web** profile（rc.1 的客户端插件 `main` / `sidebar.panellist` slot、`workspaceFiles` remote 与 rc.5 / 0.3.0 的 client/bundle 契约均兼容）。版本门槛写在 `engines.dsh: ">=0.2.2-rc.1 <0.4.0-0"`（DSH 在存在 `engines.dsh` 时只看它、忽略 peer；覆盖 0.2.2-rc.1 / 0.2.2-rc.5 / 0.3.0-rc.4，排除 0.4.0+）；`peerDependencies` 仍保留 `>=0.2.2-rc.1`（optional）。
 - host 半侧 `index.js` 注册五个同源 endpoint：配置读写（GET/POST，七个配置字段：五个布尔开关含 autoWork 与次级 economicalAutoWork、dispatchMode、modelCollaboration 组）、模型路由只读（`/models`）、自动工作队列只读状态（`/auto-work`）、团队看板（`/team-board`）、受控安装（`POST /install`，仅开工自动安装用：同源、cwd 在 home 内、固定安装器与参数、`shell:false`、120s 超时、默认不加 `--force`）——模型路由 / 自动工作 / 团队看板三者 GET only、只读；install 是唯一会写套件文件的受控路由（POST），离线 host-smoke 可验证。
 - 数据来源为 `workspaceFiles` remote 的 `stat`：只判断文件/目录是否存在，**不读取内容**。
 - 没有 `workspaceFiles` 服务时面板会降级为静态内容（规则卡与快捷动作仍可用）。
 
-## DSH 0.2.2-rc.5 兼容性
+## DSH 0.2.2-rc.5 / 0.3.0-rc.4 兼容性
 
-- **主机 / client / bundle**：0.2.2-rc.5 仍接受 `dsh.client`（`platform`/`inject`/`immediately`）与 `cordis.patch.yml` 的 `insert` 结构；隔离 home 实测插件可加载、五条路由可用（rc5-smoke 覆盖既有四条；install 由 host-smoke 覆盖）。
+- **主机 / client / bundle**：0.2.2-rc.5 与 0.3.0-rc.4 都接受 `dsh.client`（`platform`/`inject`/`immediately`）与 `cordis.patch.yml` 的 `insert` 结构；隔离 home 实测插件可加载、五条路由可用（rc5-smoke 覆盖认证后 200 与无 cookie 拒绝；install 的协议/失败分支由 host-smoke 覆盖）。
 - **成员来源**：rc.5 不再写 `team/member`，成员真相在 `subagent/catalog` v3（`{version:3, childId, name, mode, label}`）；插件把 catalog 条目投影为成员（`phase:'active'`、`source:'catalog'`），旧日志的 `team/member` 同 id 优先（`source:'member'`）。v0/v1/v2 无 `name`，直接跳过。成员计数始终是真实数量。
-- **Team 模式**：rc.5 默认关闭，只有用户能在根会话页头「子智能体→任务板」（模型与推理等级菜单「启用智能体团队协作」）开启；`team_task_*` 仅在开启后可见。插件只读日志，不改变该开关。
+- **Team 模式**：rc.5 与 0.3.x 默认关闭，只有用户能在根会话的「模型与推理」菜单开启「智能体团队协作」；`team_task_*` 仅在开启后可见。插件只读日志，不改变该开关。
 - **任务 owner**：rc.5 的 `TeamTaskSnapshot` 带 `ownerName`（分配时冻结的 agent path），插件优先读它；release/delete 会同时剥掉 `ownerId`/`ownerName`，插件按「无 `ownerId` 即清空 `ownerName`」处理，只有字段整体缺省的旧格式才沿用上次值。无 owner 时面板显示「未指派」，不再伪装成主管。
 - **待投递**：rc.5 新消息走 Agent inbox，`team/message/*` 已历史化；面板只在 `teamMode === true` 时显示计数，否则显示「—」，不伪造数据。重复 `queued` id 只计一次。
-- **peer 语义**：`"@deepseek-ai/dsh": ">=0.2.2-rc.1"`，对 rc.1 与 rc.5 均成立（旧写法 `>=0.2.0-rc.2` 对任何 rc 版本都不生效）。
+- **版本门槛**：`engines.dsh: ">=0.2.2-rc.1 <0.4.0-0"`（0.2.2-rc.1 / 0.2.2-rc.5 / 0.3.0-rc.4 均满足）；`peerDependencies` 仍保留 `"@deepseek-ai/dsh": ">=0.2.2-rc.1"`（旧写法 `>=0.2.0-rc.2` 对任何 rc 版本都不生效）。
 - **安装**：rc.5 会自动移除已退役的 `dsh-experimental-agent-team-profile` 等 bundle；若 profile 里仍有旧的 agent-team patch 行，rc.5 只告警跳过，可手动删除（非插件代码）。
 
-rc.5 隔离启动冒烟（不碰真实安装）：
+DSH 隔离启动冒烟（不碰真实安装；脚本保留历史文件名 `rc5-smoke`）：
 
 ```bash
-node scripts/rc5-smoke.mjs --nm <rc.5 node_modules 根>   # 未提供时打印 SKIP 并 exit 0
+node scripts/rc5-smoke.mjs --nm <任意 DSH 安装的 node_modules 根>   # 0.2.2-rc.5 / 0.3.0-rc.4 均实跑；未提供时打印 SKIP 并 exit 0
+node scripts/rc5-smoke.mjs --nm <根> --require                       # 缺运行时则 exit 1
+DSH_NM=<根> node scripts/rc5-smoke.mjs --require                     # DSH_RC5_NM 仍兼容
 ```
 
 - 安装进 `~/.dsh/profiles/web` 后，真实 DSH Web GUI 侧栏出现「主管」入口，面板渲染 9 项自检、5 个项目 chip，切换项目分数从 `0/9` 变为 `7/9`；
@@ -245,12 +249,12 @@ node scripts/e2e-screenshot.mjs "http://127.0.0.1:3099/?token=<token>" /tmp/shot
 - **没验证的**：真机 Windows 硬件与 DSH 进程（本机是 macOS）。请在真机 Windows 上做一次人工冒烟。
 - **恢复**：若 DSH 起不来，`node install-plugin.mjs --uninstall`（非默认 profile 加 `--profile <目录>`）后重启；仍不行就删 profile `package.json` 里 `dsh-project-supervisor` 的两处条目。
 
-## 限制（v1.2.0）
+## 限制（v1.2.1）
 
 - 面板只能读会话日志与文件，不能代替对话里的主管，也不能触发对话框或改任务状态；唯一例外是点击「复制开工口令」时的套件安装（`POST /install`，只写当前工作区、固定安装器、默认不覆盖）。rc.5 下 `team/member` 与 `team/message/*` 是历史字段，成员改由 `subagent/catalog` 提供，Team 关闭时待投递显示「—」，面板不伪造这两类数据。
 
 - 团队与任务卡与自动工作计数都是只读展示（只解析本地会话日志与队列文件，不写任何文件）；面板除五个开关、工作模式与模型协作选择外只读：不会替你执行 git init、写 README、开对话框；这些动作仍由对话里的主管完成。
-- 严格派发模式依赖 `subagent`（可具名）开对话框；并发受 `subagent.maxActiveSubagents`（本机 16，整棵树共享）与 `maxDepth` 限制，满员或工具不可用时明确报阻塞，不会假装派发。Team 的共享任务工具需用户先在页头「子智能体→任务板」开启。
+- 严格派发模式依赖 `subagent`（可具名）开对话框；并发受 `subagent.maxActiveSubagents`（本机 16，整棵树共享）与 `maxDepth` 限制，满员或工具不可用时明确报阻塞，不会假装派发。Team 的共享任务工具需用户先在会话输入区「模型与推理」菜单开启「智能体团队协作」。
 - 项目选择基于会话记录的 `cwd`：没有会话记录的工作区不会出现（先在 DSH 打开它并新建会话）。
 - 自检只判存在性，不校验内容质量；`.dsh/skills` 探测的是项目级技能目录，全局技能不在此列。
 - 改客户端 `client.js` 后刷新页面即可（HMR 需要源码仓库 dev watcher，本地 link 安装没有）；改 host 半侧 `index.js` 后需要**重启 `dsh web`**。

@@ -2,7 +2,7 @@
 /**
  * Cross-platform installer for the project-supervisor kit.
  *
- * 用法（Node >= 18；不需要 python）：
+ * 用法（Node >= 18（脚本自身）；运行 DSH 需满足 DSH 的 Node 要求（0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）；不需要 python）：
  *   node install-supervisor.mjs <workspace>                    # AGENTS + 技能 + 手册 + patches
  *   node install-supervisor.mjs <workspace> --with-research    # 另装调研资料 + DECISIONS 模板
  *   node install-supervisor.mjs <workspace> --with-setup       # 另把工程化脚本放进 <ws>/setup/
@@ -187,7 +187,7 @@ function install(options) {
   if (!exists(target)) fail('目标目录不存在：' + target + '（请先创建目录）');
   if (!fs.statSync(target).isDirectory()) fail('目标不是目录：' + target);
   const nodeMajor = Number(process.versions.node.split('.')[0]);
-  if (!Number.isFinite(nodeMajor) || nodeMajor < 18) fail('需要 Node >= 18（当前 ' + process.versions.node + '）');
+  if (!Number.isFinite(nodeMajor) || nodeMajor < 18) fail('需要 Node >= 18（当前 ' + process.versions.node + '；运行 DSH 需满足 DSH 的 Node 要求：0.2.2-rc.x: >=24.9.0；0.3.x: ^24.22.3 || >=26.13.1）');
 
   // M8：任何写入之前完整预检，缺任何一项都不写文件。
   const check = precheck(kit, options);
