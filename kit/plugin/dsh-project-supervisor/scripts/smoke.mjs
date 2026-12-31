@@ -15,6 +15,70 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
+// The public repo has no runtime dependencies (semver is not installed in CI),
+// so this smoke carries a tiny evaluator for the comparator syntax used by
+// engines.dsh: `||`-joined alternatives of `>=x`, `>x`, `<=x`, `<x`, `=x`.
+// It follows node-semver precedence (numeric prerelease identifiers sort before
+// alphanumeric ones; 1.0.0-rc.1 < 1.0.0) so the gate is checked semantically,
+// not by looking for substrings in the range.
+function parseSemver(value) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(value).trim());
+  if (!match) throw new Error('not a semantic version: ' + value);
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ? match[4].split('.').map((part) => (/^\d+$/.test(part) ? Number(part) : part)) : null,
+  };
+}
+
+function compareSemver(left, right) {
+  const a = typeof left === 'string' ? parseSemver(left) : left;
+  const b = typeof right === 'string' ? parseSemver(right) : right;
+  for (const key of ['major', 'minor', 'patch']) {
+    if (a[key] !== b[key]) return a[key] < b[key] ? -1 : 1;
+  }
+  if (!a.prerelease && !b.prerelease) return 0;
+  if (!a.prerelease) return 1;
+  if (!b.prerelease) return -1;
+  const length = Math.max(a.prerelease.length, b.prerelease.length);
+  for (let i = 0; i < length; i += 1) {
+    const x = a.prerelease[i];
+    const y = b.prerelease[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    if (typeof x === 'number' && typeof y === 'number') return x < y ? -1 : 1;
+    if (typeof x === 'number') return -1;
+    if (typeof y === 'number') return 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+function satisfiesDshRange(version, range) {
+  const target = parseSemver(version);
+  return String(range)
+    .split('||')
+    .some((alternative) =>
+      alternative
+        .trim()
+        .split(/\s+/)
+        .every((comparator) => {
+          const match = /^(>=|<=|>|<|=)?(.+)$/.exec(comparator);
+          if (!match) throw new Error('unsupported comparator: ' + comparator);
+          const order = compareSemver(target, parseSemver(match[2]));
+          switch (match[1] || '=') {
+            case '>=': return order >= 0;
+            case '<=': return order <= 0;
+            case '>': return order > 0;
+            case '<': return order < 0;
+            default: return order === 0;
+          }
+        }),
+    );
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, '..', 'client.js'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
@@ -38,6 +102,9 @@ const fakeWindow = {
       definition = def;
     },
   },
+  // The real DSH Web page exposes its release here (0.3 and 0.4 both do);
+  // client.js reads it to choose the workspaceFiles.stat call shape.
+  __DSH_BOOT__: { release: { version: '0.4.0-rc.2' } },
   localStorage: fakeLocalStorage,
 };
 
@@ -77,6 +144,10 @@ assert.equal(typeof plugin.apply, 'function', 'plugin.apply must be a function')
 const effects = [];
 const locales = [];
 const registrations = [];
+const statCalls = [];
+let statRejectLocation = '';
+let statForceNotFound = false;
+let statLegacyThrows = false;
 const fakeCtx = {
   effect(fn, label) {
     effects.push(label);
@@ -104,7 +175,27 @@ const fakeCtx = {
   },
   remote: {
     workspaceFiles: {
-      stat: async () => ({ ok: true, value: {} }),
+      stat: async (...args) => {
+        statCalls.push(args);
+        const objectPath = args[1] && typeof args[1] === 'object';
+        if (statForceNotFound && objectPath) {
+          return { ok: false, error: { code: 'workspace-file/not-found', message: 'not found' } };
+        }
+        // DSH 0.3's typert schema declares the path parameter as z.string(); an
+        // object is rejected. Older gateway code throws, while typert schema
+        // failures resolve to an { ok:false, error:{code:'gateway/internal'} }
+        // envelope — the smoke covers both rejection shapes.
+        if (statRejectLocation && objectPath) {
+          if (statRejectLocation === 'envelope') {
+            return { ok: false, error: { code: 'gateway/internal', message: 'invalid path' } };
+          }
+          throw new Error('workspaceFiles.stat: path must be a string in DSH 0.3');
+        }
+        if (statLegacyThrows && typeof args[1] === 'string') {
+          throw new Error('workspaceFiles.stat: legacy string call failed too');
+        }
+        return { ok: true, value: {} };
+      },
     },
   },
 };
@@ -121,6 +212,12 @@ for (const key of ['nav', 'title', 'subtitle', 'healthTitle', 'flowTitle', 'begi
   assert.equal(typeof dictionary.en[key], 'string', 'en copy missing: ' + key);
 }
 assert.deepEqual(Object.keys(dictionary.zh).sort(), Object.keys(dictionary.en).sort(), 'zh/en copy keys must match');
+for (const lang of ['zh', 'en']) {
+  assert.ok(
+    String(dictionary[lang].versionTag || '').includes('v' + packageJson.version),
+    lang + ' versionTag must name the plugin version (v' + packageJson.version + ')',
+  );
+}
 const AUTO_WORK_KEYS = [
   'autoWorkTitle',
   'autoWorkHint',
@@ -456,6 +553,141 @@ const face = main.options.inject();
 assert.equal(typeof face.probe, 'function');
 const probeResult = await face.probe('session-1', '.git');
 assert.equal(probeResult.ok, true);
+
+// DSH 0.4 workspaceFiles.stat takes (sessionId, {path, hostId?}, signal) and
+// an absolute path. Extract the pure helper from the bundled source and check
+// the actual behaviour (absolute candidates pass through, relative candidates
+// are joined with the session cwd), then confirm the probe wires it in.
+const helperStart = source.indexOf('function toWorkspaceLocation(cwd, path) {');
+assert.ok(helperStart !== -1, 'client.js must define toWorkspaceLocation');
+let helperEnd = -1;
+let helperDepth = 0;
+for (let i = source.indexOf('{', helperStart); i < source.length; i += 1) {
+  if (source[i] === '{') helperDepth += 1;
+  if (source[i] === '}') helperDepth -= 1;
+  if (helperDepth === 0) {
+    helperEnd = i + 1;
+    break;
+  }
+}
+assert.ok(helperEnd !== -1, 'toWorkspaceLocation must have a balanced body');
+const toWorkspaceLocation = new vm.Script('(' + source.slice(helperStart, helperEnd) + ')').runInNewContext({});
+assert.equal(typeof toWorkspaceLocation, 'function');
+assert.equal(toWorkspaceLocation('/work/proj', '.git').path, '/work/proj/.git');
+assert.equal(toWorkspaceLocation('/work/proj/', '.git').path, '/work/proj/.git');
+assert.equal(toWorkspaceLocation('/work/proj', '.dsh/skills').path, '/work/proj/.dsh/skills');
+assert.equal(toWorkspaceLocation('/work/proj', '/abs/README.md').path, '/abs/README.md');
+assert.equal(toWorkspaceLocation('C:\\work\\proj', '.git').path, 'C:\\work\\proj\\.git');
+assert.equal(toWorkspaceLocation('C:\\work\\proj', 'C:\\abs\\x').path, 'C:\\abs\\x');
+assert.equal(toWorkspaceLocation('', '.git').path, '.git');
+statCalls.length = 0;
+await face.probe('session-2', '.git', undefined, '/work/proj');
+assert.equal(statCalls[0].length, 3, 'workspaceFiles.stat must be called with three arguments');
+assert.equal(statCalls[0][0], 'session-2', 'workspaceFiles.stat first argument is the session id');
+assert.equal(statCalls[0][1].path, '/work/proj/.git', 'workspaceFiles.stat must get the cwd-joined absolute path');
+assert.equal(statCalls[0][2], undefined, 'workspaceFiles.stat signal stays optional');
+statCalls.length = 0;
+await face.probe('session-3', '/abs/README.md', undefined, '/work/proj');
+assert.equal(statCalls[0][1].path, '/abs/README.md', 'an absolute candidate must be passed through unchanged');
+
+// 0.4.0-rc.1 and 0.4.0 take the same 0.4 object shape as 0.4.0-rc.2.
+for (const version of ['0.4.0-rc.1', '0.4.0']) {
+  fakeWindow.__DSH_BOOT__.release.version = version;
+  statCalls.length = 0;
+  await face.probe('session-3', '.git', undefined, '/work/proj');
+  assert.equal(
+    statCalls[0][1] && statCalls[0][1].path,
+    '/work/proj/.git',
+    version + ' must use the DSH 0.4 object shape with an absolute path',
+  );
+}
+
+// DSH 0.3.x / 0.2.2 still take the legacy bare-string path (relative to the
+// workspace root, raw candidate untouched). The shape follows
+// window.__DSH_BOOT__.release.version, not the plugin's own engines range.
+fakeWindow.__DSH_BOOT__.release.version = '0.3.0-rc.4';
+statCalls.length = 0;
+await face.probe('session-3', '.git', undefined, '/work/proj');
+assert.equal(statCalls[0].length, 3, '0.3 workspaceFiles.stat must be called with three arguments');
+assert.equal(statCalls[0][0], 'session-3', '0.3 workspaceFiles.stat first argument is the session id');
+assert.equal(statCalls[0][1], '.git', '0.3 workspaceFiles.stat must get the raw relative candidate (string)');
+assert.equal(statCalls[0][2], undefined, '0.3 workspaceFiles.stat signal stays optional');
+statCalls.length = 0;
+await face.probe('session-3', '/abs/README.md', undefined, '/work/proj');
+assert.equal(statCalls[0][1], '/abs/README.md', '0.3 absolute candidates pass through as a string');
+
+fakeWindow.__DSH_BOOT__.release.version = '0.2.2-rc.1';
+statCalls.length = 0;
+await face.probe('session-4', '.dsh/skills', undefined, '/work/proj');
+assert.equal(statCalls[0][1], '.dsh/skills', '0.2.2 keeps the legacy string candidate');
+
+// Unknown / missing release.version must not hard-break 0.4: try the 0.4 shape
+// first, and fall back to the legacy string when that call throws OR resolves
+// to an error envelope (typert reports schema failures as {ok:false,error}).
+for (const rejectMode of ['throw', 'envelope']) {
+  for (const unknown of [undefined, '', 'not-a-version']) {
+    if (unknown === undefined) delete fakeWindow.__DSH_BOOT__;
+    else fakeWindow.__DSH_BOOT__ = { release: { version: unknown } };
+    statCalls.length = 0;
+    statRejectLocation = rejectMode;
+    const res = await face.probe('session-5', '.git', undefined, '/work/proj');
+    statRejectLocation = '';
+    assert.equal(res.ok, true, 'an unknown version probe should fall back and succeed');
+    assert.equal(
+      statCalls.length,
+      2,
+      'unknown version (' + rejectMode + ') must try 0.4 first, then fall back to legacy',
+    );
+    assert.equal(
+      statCalls[0][1] && statCalls[0][1].path,
+      '/work/proj/.git',
+      'unknown version tries the 0.4 object shape first',
+    );
+    assert.equal(statCalls[1][1], '.git', 'unknown version falls back to the legacy string candidate');
+  }
+}
+
+// A workspace-file/not-found answer from the 0.4 shape is a legitimate result:
+// it must be returned as-is, never retried with the legacy string.
+fakeWindow.__DSH_BOOT__ = { release: { version: '0.4.0-rc.2' } };
+statCalls.length = 0;
+statForceNotFound = true;
+const nf04 = await face.probe('session-6', '.git', undefined, '/work/proj');
+statForceNotFound = false;
+assert.equal(
+  nf04 && nf04.error && nf04.error.code,
+  'workspace-file/not-found',
+  '0.4 not-found must pass through',
+);
+assert.equal(statCalls.length, 1, '0.4 not-found must not fall back to the legacy call');
+
+fakeWindow.__DSH_BOOT__ = { release: { version: 'not-a-version' } };
+statCalls.length = 0;
+statForceNotFound = true;
+const nfUnknown = await face.probe('session-6', '.git', undefined, '/work/proj');
+statForceNotFound = false;
+assert.equal(
+  nfUnknown && nfUnknown.error && nfUnknown.error.code,
+  'workspace-file/not-found',
+  'unknown-version not-found must pass through',
+);
+assert.equal(statCalls.length, 1, 'unknown-version not-found must not fall back to the legacy call');
+
+// If the legacy retry throws as well, the first envelope is the answer.
+statCalls.length = 0;
+statRejectLocation = 'envelope';
+statLegacyThrows = true;
+const bothFail = await face.probe('session-6', '.git', undefined, '/work/proj');
+statRejectLocation = '';
+statLegacyThrows = false;
+assert.equal(
+  bothFail && bothFail.error && bothFail.error.code,
+  'gateway/internal',
+  'when the legacy retry also fails the first envelope is returned',
+);
+assert.equal(statCalls.length, 2, 'unknown version must retry the legacy shape exactly once');
+
+fakeWindow.__DSH_BOOT__ = { release: { version: '0.4.0-rc.2' } };
 
 const nav = registrations.find((item) => item.options.name === 'sidebar.panellist');
 assert.ok(nav, 'sidebar entry must be registered');
@@ -881,12 +1113,22 @@ assert.equal(
   'string',
   'engines.dsh must be declared as a string',
 );
-assert.ok(
-  packageJson.engines.dsh.length > 0 &&
-    /0\.2\.2-rc\.1/.test(packageJson.engines.dsh) &&
-    /<0\.4\.0/.test(packageJson.engines.dsh),
-  'engines.dsh must cover 0.2.2-rc.1 through 0.3.x and exclude 0.4.0+',
-);
+const enginesDsh = packageJson.engines.dsh;
+assert.ok(enginesDsh.length > 0, 'engines.dsh must not be empty');
+for (const version of ['0.2.2-rc.1', '0.3.0-rc.4', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.0']) {
+  assert.equal(
+    satisfiesDshRange(version, enginesDsh),
+    true,
+    'engines.dsh must cover ' + version + ' (' + enginesDsh + ')',
+  );
+}
+for (const version of ['0.2.2-rc.0', '0.4.0-0', '0.4.0-rc.0', '0.5.0-0', '0.5.0']) {
+  assert.equal(
+    satisfiesDshRange(version, enginesDsh),
+    false,
+    'engines.dsh must exclude ' + version + ' (' + enginesDsh + ')',
+  );
+}
 for (const injected of [
   '@deepseek-ai/dsh-client-ui-conversation',
   '@deepseek-ai/dsh-client-ui-layout',

@@ -9,7 +9,7 @@
  * rejected without the session cookie (DSH admission via connection.admit).
  *
  * Any DSH install with @deepseek-ai/dsh/lib/bin.js is accepted (checked on
- * 0.2.2-rc.5 and 0.3.0-rc.4; the plugin's engines.dsh gates the rest).
+ * 0.2.2-rc.5, 0.3.0-rc.4 and 0.4.0-rc.2; the plugin's engines.dsh gates the rest).
  *
  * Usage:
  *   node scripts/rc5-smoke.mjs --nm <path>   # node_modules (or install root)
@@ -63,7 +63,7 @@ function usage() {
     '       DSH_RC5_NM=<path> node scripts/rc5-smoke.mjs [--require]',
     '',
     '  --nm <path>   node_modules (or install root) of any DSH install with',
-    '                @deepseek-ai/dsh/lib/bin.js (tested on 0.2.2-rc.5 and 0.3.0-rc.4)',
+    '                @deepseek-ai/dsh/lib/bin.js (tested on 0.2.2-rc.5, 0.3.0-rc.4 and 0.4.0-rc.2)',
     '  --require     exit 1 instead of SKIP when no usable DSH install is given',
   ].join('\n');
 }

@@ -2,6 +2,28 @@
 
 格式：`## [版本] 日期` + 变更分类。版本号与同目录 `VERSION` 一致（源工作区为 `setup/VERSION`）。
 
+## [2.4.2] 2027-01-01
+
+### 版本推进
+
+- 套件 **2.4.1 → 2.4.2**、插件 **1.2.1 → 1.2.2**。主题：**DSH 0.4.0-rc.2 适配**。
+
+### 变更
+
+- **workspaceFiles.stat 0.4 新签名**：`(sessionId, { path, hostId? }, signal)`，且 `path` 必须为绝对路径。`client.js` 新增 `toWorkspaceLocation(cwd, path)`：`CHECK_DEFS` 的相对候选（`.git`、`README.md` 等）以会话 `cwd` 拼绝对路径后传入，绝对候选原样透传；probe 链路（`probeOne` → `useChecks` / `autoCwd` / `probeKit` / `face.probe`）统一带上会话 `cwd`。`hostId` 暂未传（会话列表行没有 `workingDirectoryHost` 投影）→ 只支持本机 host。
+- **engines.dsh**：`>=0.2.2-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0`（0.3.x 与 0.4.x 两段，排除 0.5；0.4.0-rc.1 在范围内但只在 0.4.0-rc.2 实测）。
+- **0.3 兼容保留（按运行时版本选 stat 调用形态）**：1.2.2 初稿无条件把 0.4 的对象签名套给 0.3，而 DSH 0.3.0-rc.4 的 `workspaceFiles.stat` 第二参 schema 是 `z.string()`，对象会被拒并被 `probeOne` 旧语义吞成 ok。改为读 `window.__DSH_BOOT__.release.version`：0.4.x 用 `stat(sessionId, { path: 绝对 }, signal)`；0.3.x / 0.2.2 仍用旧 `stat(sessionId, 原候选, signal)`（相对候选原样，不拼绝对）。读不到 / 无法解析版本时先试 0.4 形态，抛错再回退旧字符串形态。`scripts/smoke.mjs` 的 fake window 设置 `__DSH_BOOT__.release.version`，覆盖 0.4.0-rc.1 / 0.4.0-rc.2 / 0.4.0、0.3.0-rc.4 / 0.2.2-rc.1 与版本缺失三个分支；未在 0.3 上重做浏览器实测（沿用 v1.2.1 的 0.3 支持，此轮只做分支行为断言）。
+- **versionTag**：面板版本标签 zh/en 两处文案 `v1.2.0` → `v1.2.2`。
+- **engines 断言**：`scripts/smoke.mjs` 不再按子串判断 `<0.4.0`（旧断言会排斥 0.4、仅因两段式含 `<0.4.0-0` 才侥幸通过），改为内置的最小 semver 语义求值：覆盖 0.2.2-rc.1 / 0.3.0-rc.4 / 0.4.0-rc.1 / 0.4.0-rc.2 / 0.4.0，排除 0.2.2-rc.0 / 0.4.0-0 / 0.4.0-rc.0 / 0.5.0-0 / 0.5.0；另加 `toWorkspaceLocation` 回归（绝对候选原样、相对按 cwd 拼绝对）、`workspaceFiles.stat(sessionId, {path}, signal)` 调用形状断言与 versionTag 文案断言。
+- **rc5-smoke**：注释与 usage 的实测版本补 0.4.0-rc.2（逻辑未改）。
+- **文档**：插件 README、公开 README、主管手册、安装说明、CONTRIBUTING / SECURITY / market-entry 版本口径统一为 **1.2.2 / 2.4.2**；补 DSH 0.4.0-rc.2 兼容性小节与已知限制（仅本机 host、未传 hostId；`probeOne` 非 not-found error 语义未改；0.4.0-rc.1 未单独实测）。
+
+### 验证
+
+- 实测（2027-01-01，DSH 0.4.0-rc.2）：`node scripts/rc5-smoke.mjs --nm ~/.dsh/runtime/0.4.0-rc.2/node_modules --require` → **24 checks PASS**（exit 0）；`node scripts/smoke.mjs`、`node scripts/host-smoke.mjs`（72 checks）、`node scripts/compat-check.mjs`（34 项）全 exit 0；`node --check` 全 0。
+- `bash setup/sync-kit.sh --check` 72 个文件一致；`bash setup/selftest.sh` 24 PASS / 0 FAIL；`bash setup/supervisor-doctor.sh` PASS 14 / WARN 2 / FAIL 0；`bash setup/verify-facts.sh --offline` 15 / 0 / 0；`bash setup/build-dist.sh` 通过（zip 校验必需文件 51/51）；`bash setup/build-public-repo.sh /tmp/ps-v122-prep` 通过（117 个文件，脱敏断言通过）。
+- **T-r4 0.3 兼容修复后复跑（同日）**：`node scripts/smoke.mjs`（含 stat 双形态 / 未知版本回退分支断言）exit 0；`host-smoke.mjs` 72 checks、`compat-check.mjs` 34 项、`rc5-smoke.mjs --nm ~/.dsh/runtime/0.4.0-rc.2/node_modules --require` 24 checks、`rc5-smoke.mjs --nm ~/.dsh/runtime/0.3.0-rc.4/node_modules --require` 24 checks（0.3 只验证隔离加载与路由，不验证浏览器里的 stat 形态）均 exit 0；`sync-kit --check` 72 个文件一致；`selftest` 24 PASS / 0 FAIL；`build-dist` 51/51；`build-public-repo.sh /tmp/ps-v122-prep2` 通过（117 文件，脱敏断言通过）。
+
 ## [2.4.1] 2026-12-20
 
 ### 版本推进

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for using **dsh-project-supervisor** — stable project (v1.2.1). Issues and PRs are welcome.
+Thanks for using **dsh-project-supervisor** — stable project (v1.2.2). Issues and PRs are welcome.
 
 ## Development quick start
 

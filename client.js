@@ -57,7 +57,7 @@
         zoneExpand: '展开',
         zoneCollapse: '收起',
         currentProject: '当前项目',
-        versionTag: '主管插件 v1.2.0',
+        versionTag: '主管插件 v1.2.2',
         modeCardTitle: '主管工作模式',
         modeHint: '决定主管亲自做还是派给对话框；只影响之后的任务，进行中的任务不中断。',
         modeEfficiency: '效率优先',
@@ -315,7 +315,7 @@
         zoneExpand: 'Expand',
         zoneCollapse: 'Collapse',
         currentProject: 'Project',
-        versionTag: 'Supervisor plugin v1.2.0',
+        versionTag: 'Supervisor plugin v1.2.2',
         modeCardTitle: 'Supervisor mode',
         modeHint: 'Choose whether the supervisor writes itself or dispatches every write to a dialog; applies to new tasks only.',
         modeEfficiency: 'Efficiency first',
@@ -1093,11 +1093,74 @@
         return Array.from(map.values()).sort((a, b) => b.updatedAt - a.updatedAt);
       }
 
-      async function probeOne(probe, sessionId, def, signal) {
+      // DSH 0.4 的 workspaceFiles.stat 改成 (sessionId, { path, hostId? }, signal)，
+      // 且 path 必须是绝对路径。CHECK_DEFS 里全是相对候选，这里用会话的 cwd 拼绝对路径。
+      // hostId 只在「已打开的 Session」投影里才有，列表行拿不到，所以本机省略（远端会话仍待补）。
+      function toWorkspaceLocation(cwd, path) {
+        const raw = String(path == null ? '' : path);
+        const base = String(cwd == null ? '' : cwd);
+        if (!base || /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(raw)) return { path: raw };
+        const sep = base.includes('\\') && !base.includes('/') ? '\\' : '/';
+        return { path: base.replace(/[\\/]+$/, '') + sep + raw.replace(/^[\\/]+/, '') };
+      }
+
+      // DSH 0.3.x / 0.2.2 的 workspaceFiles.stat 第二参仍是字符串（相对 workspace 根，
+      // 相对候选原样传、不能拼绝对）；只有 0.4 才改成 { path } 对象 + 绝对路径。
+      // 用窗口上的运行时版本选形态（0.3 / 0.4 的 __DSH_BOOT__.release.version 都有）。
+      function statCallKind(version) {
+        const text = String(version == null ? '' : version).trim().replace(/^v/i, '');
+        const match = /^(\d+)\.(\d+)/.exec(text);
+        if (!match) return 'unknown';
+        const major = Number(match[1]);
+        const minor = Number(match[2]);
+        return major > 0 || minor >= 4 ? 'location' : 'legacy';
+      }
+
+      function runtimeDshVersion() {
+        try {
+          const boot = typeof window === 'undefined' ? null : window.__DSH_BOOT__;
+          const version = boot && boot.release && boot.release.version;
+          return typeof version === 'string' ? version : '';
+        } catch (err) {
+          return '';
+        }
+      }
+
+      async function statWorkspaceFile(remote, sessionId, path, signal, cwd) {
+        const kind = statCallKind(runtimeDshVersion());
+        if (kind === 'legacy') return remote.stat(sessionId, path, signal || undefined);
+        const locationArgs = [sessionId, toWorkspaceLocation(cwd, path), signal || undefined];
+        if (kind === 'location') return remote.stat(...locationArgs);
+        // 读不到 / 看不懂运行时版本：先按 0.4 的新形态试。typert 的 schema 拒绝既可能
+        // await 抛错，也可能 resolve 成 { ok:false, error:{ code:'gateway/internal' } }
+        // 信封；只有 ok 或 workspace-file/not-found 是 0.4 的合法答复，其余都按 0.3 的
+        // 旧字符串形态再试一次。legacy 再次抛错时返回首错的信封 / 重抛首个异常。
+        let first;
+        let firstError = null;
+        let firstThrew = false;
+        try {
+          first = await remote.stat(...locationArgs);
+        } catch (err) {
+          firstError = err;
+          firstThrew = true;
+        }
+        if (!firstThrew) {
+          const code = first && first.error ? first.error.code : undefined;
+          if ((first && first.ok) || code === 'workspace-file/not-found') return first;
+        }
+        try {
+          return await remote.stat(sessionId, path, signal || undefined);
+        } catch (legacyErr) {
+          if (firstThrew) throw firstError;
+          return first;
+        }
+      }
+
+      async function probeOne(probe, sessionId, def, signal, cwd) {
         for (const candidate of def.paths) {
           let result;
           try {
-            result = await probe(sessionId, candidate, signal);
+            result = await probe(sessionId, candidate, signal, cwd);
           } catch (err) {
             result = { ok: false, error: { code: 'probe-error', message: String(err) } };
           }
@@ -1109,7 +1172,7 @@
         return { key: def.key, ok: false, path: '' };
       }
 
-      function useChecks(probe, sessionId, reloadToken) {
+      function useChecks(probe, sessionId, cwd, reloadToken) {
         const [state, setState] = useState({ status: 'idle', checks: [], error: '' });
 
         useEffect(() => {
@@ -1124,7 +1187,7 @@
           let alive = true;
           const controller = new AbortController();
           setState((prev) => ({ status: 'loading', checks: prev.checks, error: '' }));
-          Promise.all(CHECK_DEFS.map((def) => probeOne(probe, sessionId, def, controller.signal)))
+          Promise.all(CHECK_DEFS.map((def) => probeOne(probe, sessionId, def, controller.signal, cwd)))
             .then((checks) => {
               if (!alive) return;
               setState({ status: 'ready', checks, error: '' });
@@ -1137,7 +1200,7 @@
             alive = false;
             controller.abort();
           };
-        }, [probe, sessionId, reloadToken]);
+        }, [probe, sessionId, cwd, reloadToken]);
 
         return state;
       }
@@ -1344,7 +1407,7 @@
             for (const item of projects) {
               let result;
               try {
-                result = await probe(item.sessionId, 'AGENTS.md', controller.signal);
+                result = await probe(item.sessionId, 'AGENTS.md', controller.signal, item.cwd);
               } catch (err) {
                 result = undefined;
               }
@@ -1391,7 +1454,7 @@
           return projects.find((item) => item.cwd === wanted) || projects[0];
         }, [projects, pickedCwd, autoCwd]);
 
-        const checks = useChecks(probe, project ? project.sessionId : '', reloadToken);
+        const checks = useChecks(probe, project ? project.sessionId : '', project ? project.cwd : '', reloadToken);
         const okCount = checks.checks.filter((item) => item.ok).length;
         const total = CHECK_DEFS.length;
         const loading = checks.status === 'loading';
@@ -1434,11 +1497,11 @@
           };
           return ok('agents') && ok('skill');
         };
-        const probeKit = async (sessionId) => {
+        const probeKit = async (sessionId, cwd) => {
           let marker = 'unknown';
           if (sessionId && typeof probe === 'function') {
             try {
-              const result = await probe(sessionId, '.dsh/supervisor-kit.json');
+              const result = await probe(sessionId, '.dsh/supervisor-kit.json', undefined, cwd);
               if (result && result.ok) return 'installed';
               const code = result && result.error ? result.error.code : undefined;
               if (code === 'workspace-file/not-found') marker = 'missing';
@@ -1461,7 +1524,7 @@
             await copy(kickoffText(), 'copyKickoffDone');
             return;
           }
-          const kit = await probeKit(project.sessionId);
+          const kit = await probeKit(project.sessionId, cwd);
           if (kit !== 'missing') {
             await copy(kickoffText(), 'copyKickoffDone');
             return;
@@ -2693,12 +2756,12 @@
           }, 'project-supervisor: styles');
 
           const face = {
-            probe(sessionId, path, signal) {
+            probe(sessionId, path, signal, cwd) {
               const remote = ctx.remote && ctx.remote.workspaceFiles;
               if (!remote || typeof remote.stat !== 'function') {
                 return Promise.resolve({ ok: false, error: { code: 'workspace-files-unavailable', message: 'workspaceFiles.stat unavailable' } });
               }
-              return remote.stat(sessionId, path, signal || undefined);
+              return statWorkspaceFile(remote, sessionId, path, signal, cwd);
             },
           };
 
